@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#073f32">
-    <meta name="description" content="麻将连连看。点选同牌，横竖直消或沿空位自动对齐。推哪张就消哪张，配对前可连续挪同一张，取消即复位。六关经典闯关、每日一题和一推清台，随时续玩。">
+    <meta name="description" content="麻将连连看。没手推时可沿空位自动对齐。手推后锁定牌须与同牌横竖直连，配对前可连续挪同一张，取消即复位。六关经典闯关、每日一题和一推清台，随时续玩。">
     <link rel="icon" href="data:,">
     <style>/* 麻将连连看 — 牌桌与界面样式（完全离线，无外部依赖） */
 
@@ -1408,11 +1408,12 @@ body {
   outline: 2px solid #ffcd51;
   box-shadow: inset 0 0 0 2px #f4b73f99, 0 0 10px #fec14ab0, 0 5px 0 #876220;
 }
-.tea-partner .mj-face, .tea-target .mj-face {
+.tea-partner { transform: translateY(calc(var(--pic) * -.86)); }
+.tea-target .mj-face {
   outline: 2px solid #54ebc6;
   box-shadow: inset 0 0 0 2px white, inset 0 0 0 3px #087f60, 0 5px 0 #087f60;
 }
-.tea-partner::after, .tea-target::after {
+.tea-target::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -1613,7 +1614,7 @@ body {
   .tea-push .tea-hand, .tea-hand { animation:none; }
 }
 </style>
-    <title>小雀茶馆 · 麻将连连看 4.1.0</title>
+    <title>小雀茶馆 · 麻将连连看 4.1.1</title>
     <style>
       /* The first lesson has its own row, never an overlay on the tiles. */
       body {
@@ -1651,7 +1652,7 @@ body {
     <aside id="lesson" aria-label="新手引导" aria-live="polite" aria-atomic="true" hidden>
       <strong></strong><span></span>
     </aside>
-    <noscript>请开启 JavaScript 后再玩麻将连连看。同牌可直消或沿空位自动对齐，推哪张就消哪张。</noscript>
+    <noscript>请开启 JavaScript 后再玩麻将连连看。同牌可直消或沿空位自动对齐。手推后只能用锁定牌横竖直消。</noscript>
     <script>// Coordinates always refer to the portrait board, including on a rotated screen.
 (() => {
   'use strict';
@@ -1691,13 +1692,17 @@ body {
 
   // path always identifies the two original tiles. Draw only line, after
   // moving the single ghost described by slide. Never mutate the board here.
-  function plan(board, a, b) {
+  // A manual turn must finish on its present line, in either tap order.
+  // The search also passes the held position on its unregistered scratch boards.
+  function plan(board, a, b, held) {
+    if (held && !same(a, held) && !same(b, held)) return null;
     if (same(a, b) || board[a[0]][a[1]] !== board[b[0]][b[1]]) return null;
     if (a[0] === b[0] || a[1] === b[1]) {
       return clear(board, a, b) ?
         { path: [a.slice(), b.slice()], line: [a.slice(), b.slice()], slide: null } : null;
     }
 
+    if (held) return null;
     // Test both intersections. Prefer the shortest slide, then the upper /
     // left intersection and finally the upper / left source. The chosen
     // animation is independent of which identical tile was tapped first.
@@ -1720,8 +1725,8 @@ body {
   function matchPlan(board, a, b, pending) {
     if (!rectangular(board) || !tile(board, a) || !tile(board, b)) return null;
     pending = pending || stages.get(board);
-    if (pending && (!sameBoard(board, pending) || (!same(a, pending.pos) && !same(b, pending.pos)))) return null;
-    return plan(board, a, b);
+    if (pending && !sameBoard(board, pending)) return null;
+    return plan(board, a, b, pending && pending.pos);
   }
 
   function path(board, a, b, pending) {
@@ -1736,7 +1741,7 @@ body {
     const lock = stages.get(board);
     if (lock) {
       if (selected && !same(selected, lock.pos)) {
-        return plan(board, lock.pos, selected) ?
+        return plan(board, lock.pos, selected, lock.pos) ?
           { type: 'match', a: lock.pos.slice(), b: selected.slice() } : null;
       }
       return partner(board, lock.pos);
@@ -1978,18 +1983,13 @@ body {
   }
 
   function partner(board, pos) {
-    let alternate = null;
     const face = board[pos[0]][pos[1]];
     for (let r = 0; r < board.length; r++) for (let c = 0; c < board[0].length; c++) {
       if (board[r][c] !== face) continue;
       const b = [r, c];
-      const action = plan(board, pos, b);
-      if (!action) continue;
-      const move = { type: 'match', a: pos.slice(), b };
-      if (!action.slide) return move;
-      if (!alternate) alternate = move;
+      if (plan(board, pos, b, pos)) return { type: 'match', a: pos.slice(), b };
     }
-    return alternate;
+    return null;
   }
 
   // Until the first committed pair, only the dragged tile may initiate
@@ -2054,7 +2054,9 @@ body {
     const locked = pending ? pending.pos : null;
     if (expected && (expected.type === 'match' || expected.type === 'push')) {
       const next = step(board, pending, expected);
-      if (next && (next.turn || partner(next.board, next.pending.pos))) return expected;
+      // A reference turn can need another manual drag before it lines up.
+      if (next && (next.turn || partner(next.board, next.pending.pos) ||
+          look(next.board, next.pending.pos, false, searchBudget).move)) return expected;
     }
     if (locked) return partner(board, locked) || look(board, locked, false, searchBudget).move || null;
     return (selected && findMatch(board, selected)) || findMatch(board) ||
@@ -2062,7 +2064,7 @@ body {
   }
 
   globalThis.MJRules = Object.freeze({
-    version: '4.0.1', storageVersion: '4.0.0',
+    version: '4.1.1', storageVersion: '4.0.0',
     matchPlan, findMatch, path, preview, apply, step, suggest, assess, rearrange
   });
 })();
@@ -2122,7 +2124,7 @@ body {
     const blocked = new Uint8Array(n * n);
     const pairs = [];
     const solution = [];
-    let adjacent = 0, groupPushes = 0;
+    let adjacent = 0, groupPushes = 0, pushTurns = 0;
     const point = i => [Math.floor(i / cols), i % cols];
     const draw = list => list[Math.floor(random() * list.length)];
 
@@ -2131,11 +2133,13 @@ body {
     const sides = new Int16Array(n * 2);
     function links(lock = false, leader = -1) {
       const direct = [], aligned = [];
-      function edge(i, j, bucket) {
+      function edge(i, j, bucket, corner) {
         if (leader !== -1 && i !== leader && j !== leader) return;
         const a = cells[i], b = cells[j];
         if (lock) blocked[a * n + b] = blocked[b * n + a] = 1;
-        else if (!blocked[a * n + b]) bucket.push([i, j]);
+        else if (!blocked[a * n + b]) {
+          bucket.push(leader !== -1 && corner !== undefined ? [i, j, leader, corner] : [i, j]);
+        }
       }
       const above = Array(cols).fill(-1);
       let left = -1;
@@ -2161,18 +2165,29 @@ body {
           continue;
         }
         const h = sides[2 * i], v = sides[2 * i + 1];
-        if (h !== -1 && v !== -1) edge(h, v, aligned);
-        if (h !== -1 && below[c] !== -1) edge(h, below[c], aligned);
-        if (right !== -1 && v !== -1) edge(right, v, aligned);
-        if (right !== -1 && below[c] !== -1) edge(right, below[c], aligned);
+        if (h !== -1 && v !== -1) edge(h, v, aligned, i);
+        if (h !== -1 && below[c] !== -1) edge(h, below[c], aligned, i);
+        if (right !== -1 && v !== -1) edge(right, v, aligned, i);
+        if (right !== -1 && below[c] !== -1) edge(right, below[c], aligned, i);
       }
       return direct.length ? direct : aligned;
     }
 
-    function remove([i, j]) {
+    function remove([i, j, leader, corner]) {
       if (j - i === 1 || j - i === cols) adjacent++;
       pairs.push([cells[i], cells[j]]);
       cells[i] = cells[j] = -1;
+      // Keep the seeded deal and all subsequent positions unchanged. If a
+      // pushed pair used an empty corner, the player must now move the held
+      // tile there explicitly. Both legs are clear by construction in links.
+      if (corner !== undefined) {
+        const from = point(leader);
+        const delta = point(corner).map((v, k) => v - from[k]);
+        solution.push({ type: 'push', from, dir: delta.map(Math.sign),
+          steps: Math.abs(delta[0] || delta[1]) });
+        if (i === leader) i = corner;
+        else j = corner;
+      }
       solution.push(pair(point(i), point(j)));
     }
 
@@ -2210,6 +2225,7 @@ body {
         // The next pair must contain the tile actually dragged.
         const opened = links(false, start + delta);
         if (opened.length) {
+          pushTurns++;
           if (front !== start) groupPushes++;
           const from = point(start);
           const dir = point(start + stride).map((v, k) => v - from[k]);
@@ -2235,7 +2251,7 @@ body {
       }
     }
     if (!groupPushes || adjacent > pairs.length * 0.4) return null;
-    return { pairs, solution, blocked };
+    return { pairs, solution, blocked, pushTurns };
   }
 
   // Extra pairs need a second copy of a face. Use a bipartite matching:
@@ -2274,7 +2290,7 @@ body {
   }
 
   // Typical number of matches between pushes, maximum planned displacement,
-  // and accepted range of push counts. These
+  // and accepted range of turns involving a push. These
   // constraints shape deals only; the player can always push as far as fits.
   const settings = [
     null, null,
@@ -2328,8 +2344,7 @@ body {
     const shape = layout(rows, cols, run, reach, generator(shapeSeed));
     if (!shape) return null;
     const { pairs, solution, blocked } = shape;
-    const count = solution.length - pairs.length;
-    if (count < low || count > high) return null;
+    if (shape.pushTurns < low || shape.pushTurns > high) return null;
     const deck = shuffle(level === 6 ? suits.concat(honors) : suits.slice(), random).slice(0, pairs.length);
     const faces = assignFaces(pairs, blocked, deck, random);
     if (!faces) return null;
@@ -2356,7 +2371,7 @@ body {
   globalThis.MJLevels = Object.freeze({ create });
 })();
 </script>
-    <script>// 一推清台 v4.0.1 · deterministic data for browser and mini-game clients.
+    <script>// 一推清台 v4.1.1 · deterministic data for browser and mini-game clients.
 // No DOM, engine, network or platform-specific storage required.
 (() => {
   'use strict';
@@ -2364,40 +2379,41 @@ body {
   // Header: push start, direction, distance, group size. One hex digit
   // per original cell, row-major. Remove the first pair before the push.
   // The very next pair must contain the tile under the player's finger.
-  // Rebuild with node verification/straight-core/lock/generate.cjs.
+  // The optional last field gives the order of pairs in the solution.
+  // Changing this order alone must never change which cells receive a face.
   const puzzles = [
-    '0R13 370546198a2dce', '1D11 ef1a029b3d784c', 'eU22 564e9bac8f',
-    'fU31 b7f98a6c0e', '7L12 157f3b0624', 'eU13 238eaf571406bd',
-    '7L22 451709368d2c', 'cR11 892c36470e', '7L11 6a784b5f1e02',
-    '7L21 56783b4f0a1c2d', '8R22 23685c0719', '0D12 59067a2ebd1c34',
+    '0R13 370546198a2dce', '1R12 ef1a029b5d784c 0123456', 'eU22 564e9bac8f',
+    'cU22 b7f98a6c3e 03241', '3L12 157f0b3624 03421', 'eU13 238eaf571406bd',
+    '7L22 451709368d2c', '3L12 892c36470e 02314', 'fL22 6a780b5f1e42 034512',
+    'cR12 5678db4f3a1c20 0564213', '8R22 23685c0719', '0D12 59067a2ebd1c34',
     'cU13 efc95d874b', '0D13 ab0564172938', '3L12 1536782b9cad0e',
-    'fU31 c8f56d0a4e', 'cR31 de6c25194a38', '1D12 6a41052d3e78bc',
-    'dU13 abdf49ce58', '0R22 cd06571b498a', '7L13 dc27130a9b6e5f',
-    '4D12 12495d0b38', '0R21 120b389c5d', 'cU13 67c98a4ebd5f',
-    '3L21 21384a6b7c0f', '0D13 6a05794b182d3e', 'cU11 895c4d062abe7f',
-    '8R12 12380b4d9c', '3L13 54361e27af9b', '2D22 ae920357468dbc',
-    'fU31 b7f98a4c6e', '0R11 150b24386c7d', '3L11 2635174b0d9eaf',
-    '4R13 23491a5b68', '2D13 45286b091c7a', 'dU12 568d9c4e071baf',
+    'dU22 c8f96d0a4e 02134', '5R12 de6c25194a38 023451', '1D12 6a41052d3e78bc',
+    'cU13 abdfc94e58 02431', '0R22 cd06571b498a', '7L13 dc27130a9b6e5f',
+    '4D12 12495d0b38', 'cU12 120b389c5d 03421', 'cU13 67c98a4ebd5f',
+    'bL12 21084a6b7c3f 032145', '0D13 6a05794b182d3e', 'bL22 89ec4d062ab57f 0562134',
+    'cR12 12780b4d9c 04312', '3L13 54361e27af9b', '2D22 ae920357468dbc',
+    'eU22 b7f98a4c5e 04123', 'cR22 150b24786c3d 042315', 'eL12 2605174b3d9eaf 0563124',
+    '4R13 23491a5b68', '6D12 45286b791c0a 023415', 'dU12 568d9c4e071baf',
     'bL22 591b3a6f2e', '7L13 ab2736098d5c', '1D12 9a41052d3678bc',
-    '4R13 37495d2a1c68', 'fU31 45f98a0c6e', 'cR31 ef6c254a1839',
-    '0R13 ef051429ac6b7d', 'bL22 105b462f3a', '2D13 45286b091d7a',
-    'cU12 40c95d168baf2e', '2D22 8c92063547', 'dU31 c8d74e0a6f',
-    '4R13 2314056d9c8a', '1D12 9d162a470835', 'fL31 ed5f69073a1b',
-    '3D13 59132dce0a874b', 'eU21 a61edf9c28074b', '3L22 04398a2d6c',
-    '0R13 ae061b249f7d', '0R12 9d05467a3b8e1c', '0D31 4860251739',
-    '3L12 153b2c0e784f', 'cU11 895c1d4eaf2b03', '0D13 6a05192834',
-    'eU22 625e9b7fa84c', 'fL13 6a4f783b091e2d', 'cR13 895c462d1e',
-    '2D22 7b925c180634', 'cR12 519c8a6b247d0f', 'cU11 896c0d7e5f',
-    'fL31 ed5f17023a9b', '0R11 1506472b9f8d3c', '3L13 0435298a17',
-    '0D22 8c095d16a42e', 'dU13 12dbce785f0946', '2D13 4528136c0a',
-    '0R11 150a6c4728', 'dU22 45d6ce9f0a8b', '7L31 657d3b9f1a02',
-    '2D12 594278061e3dbc', 'dU21 952d1c0a7e4b8f', '0R13 370a1b284c',
-    '7L13 04273a5d6f19', '2D22 ae92035746bdcf', 'cU31 40ca9b5edf',
-    '0R13 37052a6e4d1c', '3L11 8c35470d1b9eaf', '2D22 01925c4b86',
-    '7L12 157d06249c8b', 'cU13 12c95d478e6baf', '0R13 3705461a29',
-    '2D13 15286b7a9c0d', '3L12 a9365e2b074d8f', 'cU31 67cabe9f5d',
-    'cR31 de6c35094a28', '0R11 ae062b349f8d7c', '2D13 bf29471a0638',
-    'cU22 01c62a398b', '1D13 671b853a492c', '3L12 153abe9f28074d'
+    '4R13 37495d2a1c68', 'eU22 45f98a0c7e 04123', '5R12 ef6c254a1839 023451',
+    '0R13 ef051429ac6b7d', 'bL22 105b462f3a', '6D12 45286b791d0a 023415',
+    'cU12 40c95d168baf2e', '2D22 8c92063547', '0D22 c8d76e0a4f 03214',
+    '4R13 2314056d9c8a', '1D12 9d162a470835', '6D12 ed5f69073a1b 024135',
+    'eU12 59132dc70a8e4b 0564213', 'cU12 a61edf9c28075b 0364512', '3L22 04398a2d6c',
+    '0D12 ae061b749f2d 015324', '0R12 9d05467a3b8e1c', '2D12 4860251739 02314',
+    '3L12 153a2c0e784f 012345', '4R12 895c4d1eaf2b03 0231456', '0D13 6a05192834',
+    'eU22 625e9b7fa84c', '0R13 6a4f781b09ce2d 0436521', 'cR13 895c462d1e',
+    '2D22 7b925c180634', 'cR12 519c8a6b247d0f', '7L13 896c2d7e5f 03214',
+    '3L13 ed5f17423a9b 045132', '2D22 1506472b9f8d3c 0321456', '3L13 0436298a17 01234',
+    '0D22 8c095d16a42e', 'dU13 12dbce785f0946', '2D22 4528136c0d 01243',
+    '3L12 150a634728 02341', 'dU22 45d6ce9f0a8b', 'aL12 657d3b9f1a02 045123',
+    '2D12 594278061e3dbc', 'eU22 953d1c0a7e4b8f 0456123', '0R13 37091b284c 01234',
+    '7L13 04273a5d6f19', '2D22 ae92035746bdcf', 'eU22 40ca9b5edf 03241',
+    '0R13 37052a6e4d1c', 'bL13 8c35470d2b9eaf 0412635', '2D22 01925c4b86',
+    'cR12 157d86249c0b 042351', 'cU13 12c95d478e6baf', '0R13 3705461a29',
+    '6D12 15786b2a9c0d 023145', '3L12 a9365e2b074d8f', 'eU12 67cabe9f5d 02341',
+    '9R12 de0c35694a28 035241', '2D22 ae062b349f8d7c 0213456', '2D13 bf79421a0638 021345',
+    'cU22 01c62a398b', '5D12 674b853a192c 024153', '3L12 153abe9f28074d'
   ];
   const directions = { R: [0, 1], D: [1, 0], L: [0, -1], U: [-1, 0] };
   const faces = Array.from('万筒条', suit => Array.from('一二三四五六七八九', n => n + suit)).flat();
@@ -2416,9 +2432,19 @@ body {
     return pool;
   }
 
+  // Only these templates needed new tiles for a one-push solution.
+  // Keep pre-patch saves and personal records for all unchanged layouts.
+  const revised = new Set([
+    1, 3, 4, 8, 9, 15, 18, 24, 26, 27, 30, 31, 32, 34, 40, 44, 47, 51,
+    52, 54, 57, 58, 61, 65, 66, 68, 71, 72, 76, 77, 82, 84, 87, 90, 92, 94
+  ]);
+  function dealId(seed) {
+    return String(seed) + (revised.has(seed % puzzles.length) ? '@1' : '');
+  }
+
   function create(seed) {
     if (!Number.isSafeInteger(seed) || seed < 0) throw new RangeError('题号须为非负安全整数');
-    const [header, order] = puzzles[seed % puzzles.length].split(' ');
+    const [header, order, route] = puzzles[seed % puzzles.length].split(' ');
     const origin = parseInt(header[0], 16);
     const [dr, dc] = directions[header[1]];
     const steps = Number(header[2]);
@@ -2448,8 +2474,9 @@ body {
       return point(destinations.has(id) ? destinations.get(id) : id);
     }
     for (let i = 0; i < order.length; i += 2) {
-      const a = place(order[i], deck[i / 2]);
-      const b = place(order[i + 1], deck[i / 2]);
+      const face = route ? Number(route[i / 2]) : i / 2;
+      const a = place(order[2 * face], deck[face]);
+      const b = place(order[2 * face + 1], deck[face]);
       solution.push({ type: 'match', a, b });
       if (i === 0) solution.push({ type: 'push', from, dir, steps });
     }
@@ -2482,7 +2509,7 @@ body {
   }
 
   globalThis.MJChallenge = Object.freeze({
-    version: '4.0.1', templateCount: puzzles.length, create, dailySeed, nextSeed, openingSeeds
+    version: '4.1.1', templateCount: puzzles.length, create, dealId, dailySeed, nextSeed, openingSeeds
   });
 })();
 </script>
@@ -3003,7 +3030,7 @@ body {
     chooser.innerHTML = `
       <button type="button" class="mj-dismiss" data-mode-act="close" aria-label="关闭">×</button>
       <h2>一推清台</h2>
-      <p>先点掉起手对。推一张牌，点能配它的同牌，再逐对清台。自动对齐不计推数。</p>
+      <p>先点掉起手对。推一张牌，让它与同牌横竖直连，点同牌消除。其余各对直接点，自动对齐不计推数。</p>
       <button type="button" class="mj-choice" data-mode-act="daily">
         <span>每日一题</span><small>北京时间零点更新</small><b aria-hidden="true">›</b>
       </button>
@@ -3030,7 +3057,7 @@ body {
     const stageEl = document.createElement('div');
     stageEl.className = 'mj-stage';
     stageEl.setAttribute('role', 'grid');
-    stageEl.setAttribute('aria-label', '麻将牌阵。同牌横竖直连，错位时可沿空格自动对齐一次。推哪张就消哪张。方向键移焦，回车或空格点选，Shift 加方向键推牌，Esc 取消复位。');
+    stageEl.setAttribute('aria-label', '麻将牌阵。没手推时，同牌可沿空格自动对齐一次。手推后只能用锁定牌横竖直消，中间不能有挡牌。方向键移焦，回车或空格点选，Shift 加方向键推牌，Esc 取消复位。');
 
     const gridBgEl = document.createElement('div');
     gridBgEl.className = 'mj-grid-bg';
@@ -3437,7 +3464,7 @@ body {
       const name = state.board[held[0]][held[1]];
       const ready = state.board.some((row,r) => row.some((face,c) =>
         face === name && isPartner(state, [r,c])));
-      ruleTip.textContent = '锁定' + name + ' · ' + (ready ? '点青框同牌完成' : '继续挪这张，或取消复位');
+      ruleTip.textContent = '锁定' + name + ' · ' + (ready ? '点青框同牌完成' : '继续推到横竖直连');
       cancelBtn.dataset.pushes = String(state.pending.steps);
       cancelBtn.title = '取消这轮 ' + state.pending.steps + ' 次推牌，恢复原位';
       cancelBtn.setAttribute('aria-label', '取消复位，' + cancelBtn.title);
@@ -3564,7 +3591,7 @@ body {
           state.pushes === 1 ? '点同牌，自动对齐' : '先点消，再推一次';
       } else {
         delete scoreEl.dataset.seed;
-        ruleTip.textContent = '点同牌自动对齐 · 推哪张消哪张';
+        ruleTip.textContent = '点同牌可对齐 · 手推后须直连';
       }
       if (state.assisted) ruleTip.textContent = '已重排 · 本局不计最佳';
       syncPending(state);
@@ -4778,7 +4805,7 @@ body {
 })(function () {
   'use strict';
   const principles = Object.freeze([
-    '横竖没挡，点两张', '沿空位能对齐，直接点', '能连推一排，推哪张就消哪张'
+    '横竖没挡，点两张', '没手推，沿空位自动对齐', '手推后，锁定牌须横竖直连'
   ]);
   const goal = '点两张一样的牌，清空整桌';
   const note = '不能穿牌或绕边，点错复位';
@@ -4787,8 +4814,8 @@ body {
   const direction = () => ({type:'push',from:[2,1],dir:[-1,0],steps:1});
   const cells = () => [
     ['二筒',null,'二筒','四条'],
-    ['四条',null,null,null],
-    ['一条','五万','一条','五万']
+    ['四条',null,null,'五万'],
+    ['一条','五万','一条',null]
   ];
   function create(rules, options) {
     if (!rules || typeof rules.step!=='function') throw new Error('需要 MJRules.step');
@@ -4798,7 +4825,7 @@ body {
       if (stage!=='practice') return null;
       if (!count) return pair([0,0],[0,2]);
       if (count===1) return pair([1,0],[0,3]);
-      if (count===2) return pending ? pair(pending.pos.slice(),[2,3]) : direction();
+      if (count===2) return pending ? pair(pending.pos.slice(),[1,3]) : direction();
       return pair([2,0],[2,2]);
     }
     function prompt() {
@@ -4816,7 +4843,7 @@ body {
         practice:'先练三步',skip:review||resume?'继续牌局':'跳过并开桌',retry:'再试一次',
         cancel:'取消复位',assist:'上推五万',intro:'查看规则'};
       const reset=pose==='no' && message==='推了五万，要先消五万';
-      const instruction=reset?'已复位，再把五万上推一格':pending?'点右下的五万消除':prompt();
+      const instruction=reset?'已复位，再把五万上推一格':pending?'已在同一行，点右边的五万消除':prompt();
       state={stage,step,board,pending,selected,review,resume,guide:guide(),pose:pose||'idle',
         message:message || prompt(),instruction,reset,last:match||null,pairs:count,
         pushes:count>=3?1:0,buttons:buttons.map(id=>({id,text:labels[id]}))};
@@ -4899,7 +4926,7 @@ body {
     reset('intro');
     return {get state(){return state;}, dispatch};
   }
-  return Object.freeze({version:'4.1.0',goal,note,principles,create});
+  return Object.freeze({version:'4.1.1',goal,note,principles,create});
 });
 </script>
     <script>// 小雀茶馆 · host-independent, single-frame lesson. All units are logical pixels.
@@ -5418,8 +5445,7 @@ function draw(c,o) {
       face('一条',cx-1.5*d,ty,b);
       face('五万',cx-.5*d,ty,b,true);
       face('一条',cx+.5*d,ty,b);
-      face('五万',cx+1.5*d,ty,b);
-      partner(cx+1.5*d,ty,b,b*1.26);
+      face('五万',cx+1.5*d,ty-b*.98,b);
       arrow(c,cx-.5*d,cy-b*.51,Math.min(b*.60,rowH*.225),k);
     }
   }
@@ -5455,7 +5481,7 @@ function draw(c,o) {
       drawBird(c,{x:right-rw,y:headY-rw/2,w:rw,h:rw,pose:'idle',timeMs:t,reduced:o.reduced});
       const a=top+cap+5*k,notesH=Math.min(h*.132,76*k),b=buttonY-notesH;
       const rowH=(b-a)/3;
-      const captions=[['横竖没挡','点两张'],['沿空位能对齐','直接点'],['能连推一排','推哪张就消哪张']];
+      const captions=[['横竖没挡','点两张'],['没手推','沿空位自动对齐'],['手推后','锁定牌须横竖直连']];
       for(let i=0;i<3;i++){
         const cy=a+rowH*(i+.5),tx=left+bw*.485;
         divider(a+rowH*i);
@@ -5488,7 +5514,7 @@ function draw(c,o) {
         }
         drawBird(c,{x:m-bird/2,y:ly-bird/2,w:bird,h:bird,pose:'win',timeMs:t,reduced:o.reduced});
         text('清台啦！',m,top+body*.72,36,cream,bw*.76,null,true,true);
-        text('点同牌  ·  自动对齐  ·  推哪张消哪张',m,top+body*.845,16,sun,bw-8*k);
+        text('点同牌可对齐  ·  手推后须直连',m,top+body*.845,16,sun,bw-8*k);
       }else{
         const free=base-top-11*k;
         const bird=Math.min(free*.62,bw*.31),ty=top+free*.325;
@@ -5533,7 +5559,7 @@ function draw(c,o) {
             hx=pt[0]+tw*.32;hy=pt[1]+th*.29+(o.reduced?0:Math.sin(t*.016)*2*k);
           }
           pointer(c,hx,hy,Math.min(k*.96,cw*.013));
-          text(warning||s.pending?s.instruction:s.step===2?'不用手推，也不计推数':s.step===3&&s.pairs===2?'按住五万往上拖，或点下方按钮':'仅限练习，不消耗道具',m,buttonY-lower*.42,s.pending?17:14,s.pending?cream:light,bw-6*k,null,!!s.pending);
+          text(warning||s.pending?s.instruction:s.step===2?'不用手推，也不计推数':s.step===3&&s.pairs===2?'上推一格，让两张五万排成一行':'仅限练习，不消耗道具',m,buttonY-lower*.42,s.pending?17:14,s.pending?cream:light,bw-6*k,null,!!s.pending);
         }
       }
       for(const e of effects.slice(-4)){
@@ -5561,7 +5587,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
     piece('四条','tea-slide') + '<i class="tea-space"></i>' + piece('四条'),
     piece('一条') + piece('五万','tea-lift') + piece('一条') + piece('五万','tea-partner')
   ];
-  const examples = ['两张二筒之间是空格','左边四条上移到空格，与右边四条对齐','两只一条小鸟间的五万向上推，须先和右边五万配对'];
+  const examples = ['两张二筒之间是空格','左边四条上移到空格，与右边四条对齐','把两只小鸟间的五万上推一格，与右边的五万横向直连'];
   const hand = '<svg aria-hidden="true" class="tea-hand" viewBox="0 0 40 48">' +
     '<path fill="#ffe7a7" stroke="#583214" stroke-width="2" stroke-linejoin="round" d="M12 22V6a3.6 3.6 0 0 1 7.2 0v11c.4-4.3 7-4.1 7 .2v2c1-3.6 6-2.8 6 .7v2c3-1.4 5.1.1 5.1 3.5v3.8q0 7-4.6 12H16L3 27q-2-5 3-5l6 5z"/>' +
     '<rect fill="#c5482b" stroke="#592913" stroke-width="2" x="14" y="39" width="21" height="7" rx="2"/></svg>';
@@ -5587,8 +5613,8 @@ return Object.freeze({draw,action,sparrow:drawBird});
           <p class="tea-note">${note}<span>不限时 · 不限步</span></p>
           <details class="tea-details">
             <summary>推牌与键盘操作</summary>
-            <p>同一行或同一列的相同牌，紧挨着或中间全空都能消。不能斜穿、穿牌或绕到桌外。错行时，一张牌沿空位滑一次能与另一张直连，就直接点两张，自动对齐不计推数。</p>
-            <p>按住一张牌上下左右拖，能带动前方相连的一排。推后金框锁定发起牌，可以继续推它，点青框同牌才完成。点错、再点原牌、点「取消复位」或按 Esc 会退回推前。按数字 2 到 9 再按 Shift 和方向键，可在正式桌推多格。正式推消可一次撤销。</p>
+            <p>同一行或同一列的相同牌，紧挨着或中间全空都能消。不能斜穿、穿牌或绕到桌外。这一手没推过牌时，一张牌沿空位滑一次能与另一张直连，就直接点两张，自动对齐不计推数。</p>
+            <p>按住一张牌上下左右拖，能带动前方相连的一排。推后只认金框锁定的发起牌，不再自动对齐。可以连续推它，直到与同牌横竖直连、中间全空，再点青框同牌。点错、再点原牌、点「取消复位」或按 Esc 会退回推前。按数字 2 到 9 再按 Shift 和方向键，可在正式桌推多格。正式推消可一次撤销。</p>
             <p>用方向键移到另一张牌，回车或空格选牌。按住 Shift 和方向键推一格。练习时也能用“上推五万”。</p>
           </details>
         </section>
@@ -5865,8 +5891,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
   const rules = globalThis.MJRules;
   const levels = globalThis.MJLevels;
   const challenge = globalThis.MJChallenge;
-  // 4.0.1 changes proof search only. Saves and records stay readable in both directions.
-  // The lesson has its own lifetime and marker. V4 moves and bests stay portable.
+  // Keep v4 keys. Revalidate each turn and scope challenge records to the actual deal.
   const seenSlot = 'mahjong-link:lesson:v1';
   let teaching = false;
   const version = rules.storageVersion;
@@ -5876,7 +5901,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
     random: 'mahjong-link:random:v4'
   };
   const modeSlot = 'mahjong-link:mode:v4';
-  const bestSlot = seed => 'mahjong-link:best:v4:' + seed;
+  const bestSlot = seed => 'mahjong-link:best:v4:' + challenge.dealId(seed);
   const sessions = new Map();
   const records = new Map();
   const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
@@ -6032,6 +6057,10 @@ return Object.freeze({draw,action,sparrow:drawBird});
       if (typeof data.sound === 'boolean') sound = data.sound;
       if (typeof data.music === 'boolean') music = data.music;
     }
+    if (mode !== 'classic' && (data.dealId ?? String(data.seed)) !== challenge.dealId(data.seed)) {
+      saveWarning = '本题牌面已更新，从新牌面开局';
+      return saved;
+    }
     for (const entry of data.moves) {
       if (!play(saved, unpack(entry))) {
         saveWarning = '已恢复到上次有效的进度';
@@ -6044,7 +6073,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
   function save() {
     const { mode, level, seed, history } = game;
     sessions.set(mode, game);
-    const data = mode === 'classic' ? { level, seed } : { mode, seed };
+    const data = mode === 'classic' ? { level, seed } : { mode, seed, dealId: challenge.dealId(seed) };
     if (write(slots[mode], { version, ...data, sound, music, moves: history.map(pack) }) &&
         mode !== savedMode && write(modeSlot, mode)) savedMode = mode;
   }
@@ -6309,7 +6338,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
         const dir = dr ? (dr < 0 ? '上' : '下') : (dc < 0 ? '左' : '右');
         const [r, c] = move.from;
         step = ['推牌', '第' + (r + 1) + '行第' + (c + 1) + '列的' + value(board, move.from) +
-          '向' + dir + '推' + move.steps + '格，再配这张牌。'];
+          '向' + dir + '推' + move.steps + '格，直连后再点同牌。'];
       } else if (stage) {
         const face = value(board, lock().pos);
         step = ['待配', move ? '点另一张' + face + '完成推消。' : '继续挪这张' + face + '，或取消复位。'];
@@ -6501,7 +6530,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
         message(saveWarning);
         saveWarning = '';
       } else if ((game.level !== 1 || game.mode !== 'classic') && watch?.kind === 'stuck') {
-        message('还可以推牌，推哪张就要消哪张');
+        message('可继续推同一张，横竖直连后再消');
       }
     }
     const result = render(event);
@@ -6543,7 +6572,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
     if (!result) {
       if (stage) {
         cancelPending();
-        return message('已复位。推哪张，就得消哪张');
+        return message('已复位，手推后须用锁定牌横竖直连');
       }
       const match = value(board, selected) === value(board, pos);
       const aligned = selected[0] === pos[0] || selected[1] === pos[1];
