@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#073f32">
-    <meta name="description" content="麻将连连看。没手推时可沿空位自动对齐。手推后锁定牌须与同牌横竖直连，配对前可连续挪同一张，取消即复位。四章十六关、限时连消、每日一题和一推清台，随时续玩。">
+    <meta name="description" content="麻将连连看。没手推时可沿空位自动对齐。每手最多直推一次，可跨多格。发起牌未与同牌横竖直连就复位。四章十六关、限时连消、每日一题和一推清台，随时续玩。">
     <link rel="icon" href="data:,">
     <style>
 /* 麻将连连看 — 牌桌与界面样式（完全离线，无外部依赖） */
@@ -1805,7 +1805,7 @@ body {
 }
 
 </style>
-    <title>小雀茶馆 · 麻将连连看 4.2.1</title>
+    <title>小雀茶馆 · 麻将连连看 4.2.2</title>
     <style>
       /* The first lesson has its own row, never an overlay on the tiles. */
       body {
@@ -1843,7 +1843,7 @@ body {
     <aside id="lesson" aria-label="新手引导" aria-live="polite" aria-atomic="true" hidden>
       <strong></strong><span></span>
     </aside>
-    <noscript>请开启 JavaScript 后再玩麻将连连看。同牌可直消或沿空位自动对齐。手推后只能用锁定牌横竖直消。</noscript>
+    <noscript>请开启 JavaScript 后再玩麻将连连看。同牌可直消或沿空位自动对齐。每手只推一次，发起牌须与同牌横竖直连。</noscript>
     <script>
 // Coordinates always refer to the portrait board, including on a rotated screen.
 (() => {
@@ -2070,7 +2070,6 @@ body {
 
   // A gap permits a push but does not prove that a whole turn exists.
   // A witness, if supplied, starts at this exact board, not the initial deal.
-  const searchBudget = 2048;
   const assessed = new WeakMap();
   function assess(board, pending, witness, recheck) {
     const state = (status, reason, match = null) => ({ status, reason, match });
@@ -2103,11 +2102,10 @@ body {
     const key = JSON.stringify(board);
     const prior = assessed.get(board);
     if (!recheck && prior && prior.key === key) return prior.result;
-    const scan = look(board, null, false, searchBudget);
+    const scan = look(board, false);
     const result = scan.exhausted ? state('dead', 'locked') :
       state(scan.clears ? 'solvable' : 'unknown', reason);
-    result.search = Object.freeze({ limit: searchBudget, tested: scan.tested,
-      states: scan.states, exhausted: !!scan.exhausted });
+    result.search = Object.freeze({ tested: scan.tested, exhausted: scan.exhausted });
     assessed.set(board, { key, result: Object.freeze(result) });
     return result;
   }
@@ -2225,7 +2223,7 @@ body {
 
   function preview(board, from, dir, steps, pending) {
     pending = pending || stages.get(board);
-    if (pending && (!sameBoard(board, pending) || !vector(from) || !same(from, pending.pos))) return null;
+    if (pending) return null;
     if (!rectangular(board) || !tile(board, from) || !vector(dir) ||
         Math.abs(dir[0]) + Math.abs(dir[1]) !== 1 ||
         !Number.isInteger(steps) || steps < 1) return null;
@@ -2254,20 +2252,15 @@ body {
     return { from: from.slice(), dir: dir.slice(), steps: distance, cells };
   }
 
-  // apply(push) is only a geometric preview, never a durable turn. Both
-  // clients save and replay only a match or a revalidated complete turn.
+  // A durable turn contains exactly one drag followed by confirmation.
   function apply(board, move) {
-    if ((move && move.type) === 'turn') {
-      if (stages.has(board) || !Array.isArray(move.pushes) || !move.pushes.length) return null;
-      let pending = null, current = board;
-      for (const m of move.pushes) {
-        if (!m || m.type !== 'push') return null;
-        const next = step(current, pending, m);
-        if (!next) return null;
-        current = next.board;
-        pending = next.pending;
-      }
-      const result = step(current, pending, { type: 'match', a: move.a, b: move.b });
+    if (move && move.type === 'turn') {
+      if (stages.has(board) || !Array.isArray(move.pushes) || move.pushes.length !== 1) return null;
+      const push = move.pushes[0];
+      if (!push || push.type !== 'push') return null;
+      const held = step(board, null, push);
+      if (!held) return null;
+      const result = step(held.board, held.pending, { type: 'match', a: move.a, b: move.b });
       return result && result.board;
     }
     if ((move && move.type) !== 'match' && (move && move.type) !== 'push') return null;
@@ -2287,8 +2280,7 @@ body {
     return move.from.map((x, i) => x + move.dir[i] * move.steps);
   }
 
-  // Only the very tile under the finger can move again or finish this
-  // turn. Its coordinate is unique even among four identical faces.
+  // A successful drag locks the initiating instance until a tap or cancel.
   const stages = new WeakMap();
   const sameBoard = (board, pending) => stages.get(board) === pending;
   function step(board, pending, move) {
@@ -2300,12 +2292,12 @@ body {
       const action = preview(board, move.from, move.dir, move.steps, pending);
       if (!action || action.steps !== move.steps) return null;
       const next = shifted(board, action);
+      const pos = landing(action);
+      if (!partner(next, pos)) return null;
       const input = Object.freeze({ type: 'push', from: Object.freeze(action.from.slice()),
         dir: Object.freeze(action.dir.slice()), steps: action.steps });
       const lock = Object.freeze({
-        origin: pending ? pending.origin : board,
-        pos: Object.freeze(landing(action)),
-        pushes: Object.freeze((pending ? pending.pushes : []).concat(input))
+        origin: board, pos: Object.freeze(pos), pushes: Object.freeze([input])
       });
       stages.set(next, lock);
       return { board: next, pending: lock, turn: null, plan: action };
@@ -2353,96 +2345,184 @@ body {
     return countTiles(board) === 0;
   }
 
-  function partner(board, pos) {
-    const face = playableFace(board, pos);
-    if (!face) return null;
-    for (let r = 0; r < board.length; r++) for (let c = 0; c < board[0].length; c++) {
-      const b = [r, c];
-      if (playableFace(board, b) !== face) continue;
-      if (plan(board, pos, b, pos)) return { type: 'match', a: pos.slice(), b };
-    }
-    return null;
-  }
-
-  // Until the first committed pair, only the dragged tile may initiate
-  // another push. Distinguish an immovable barrier from a passenger.
-  // No layer can change state before that pair has actually been removed.
-  function signature(board, pos) {
-    const face = playableFace(board, pos);
-    let key = pos[0] + ',' + pos[1] + '/';
-    for (const row of board) for (const v of row) {
-      const layer = top(v);
-      if (v === null) key += '.';
-      else if (!layer || layer.state === 'locked') key += '#';
-      else key += layer.state === 'open' && layer.face === face ? 'A' : 'X';
-    }
-    return key;
-  }
-
   const directions = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-  function look(board, locked, puzzle, limit) {
-    const seen = new Set(), queue = [];
-    let fallback = null, tested = 0;
-    if (locked) {
-      queue.push({ board, pos: locked });
-      seen.add(signature(board, locked));
-    } else {
-      for (let r = 0; r < board.length; r++) for (let c = 0; c < board[0].length; c++) {
-        if (playableFace(board, [r, c])) queue.push({ board, pos: [r, c] });
+
+  // Only the first occupied square on each ray can be a straight mate.
+  function partners(board, pos) {
+    const list = [];
+    for (const [dr, dc] of directions) {
+      let r = pos[0] + dr, c = pos[1] + dc;
+      while (inside(board, r, c) && board[r][c] === null) { r += dr; c += dc; }
+      if (inside(board, r, c) && plan(board, pos, [r, c], pos)) {
+        list.push({ type: 'match', a: pos.slice(), b: [r, c] });
       }
     }
-    for (let head = 0; head < queue.length; head++) {
-      const item = queue[head];
-      // Puzzle preference is for finishing with this one actual push.
-      if (item.first && fallback) return fallback;
+    return list;
+  }
+
+  function partner(board, pos) {
+    return partners(board, pos)[0] || null;
+  }
+
+  // Exhaust one straight drag, at every distance. Never expand from a
+  // landing: an unpaired landing is a cancelled gesture, not a search state.
+  function visitPushes(board, visit) {
+    let tested = 0;
+    const span = Math.max(board.length, board[0].length);
+    for (let r = 0; r < board.length; r++) for (let c = 0; c < board[0].length; c++) {
+      const from = [r, c];
+      if (!tile(board, from)) continue;
       for (const dir of directions) {
-        const ray = rayPlan(item.board, item.pos, dir, Math.max(board.length, board[0].length));
+        const ray = rayPlan(board, from, dir, span);
         if (!ray) continue;
-        for (let n = 1; n <= ray.steps; n++) {
-          if (tested >= limit) return fallback || { exhausted: false, tested, states: seen.size };
+        for (let steps = 1; steps <= ray.steps; steps++) {
           tested++;
-          const move = { type: 'push', from: item.pos.slice(), dir: dir.slice(), steps: n };
-          const first = item.first || move;
-          const pos = landing(move);
-          const next = shifted(item.board, { cells: ray.cells, dir, steps: n });
-          const match = partner(next, pos);
-          if (match) {
-            const result = { move: first, clears: clears(next, match), tested, states: seen.size };
-            if (!puzzle || result.clears || item.first) return result;
-            if (!fallback) fallback = result;
-            continue;
-          }
-          const key = signature(next, pos);
-          if (!seen.has(key)) {
-            seen.add(key);
-            queue.push({ board: next, pos, first });
+          const move = { type: 'push', from, dir, steps };
+          const next = shifted(board, { cells: ray.cells, dir, steps });
+          for (const match of partners(next, landing(move))) {
+            if (visit(move, match, next)) return tested;
           }
         }
       }
     }
-    return fallback || { exhausted: true, tested, states: seen.size };
+    return tested;
   }
 
-  // Guide, hints and mini-game actions must respect the same live lock.
-  // A null result never implies a loss. The player can always cancel staging.
+  function look(board, puzzle) {
+    let result;
+    const tested = visitPushes(board, (move, match, next) => {
+      const wins = clears(next, match);
+      if (!result || wins) result = { move, clears: wins };
+      return !puzzle || wins;
+    });
+    return { ...result, exhausted: !result, tested };
+  }
+
   function suggest(board, pending, expected, selected, puzzle) {
     pending = pending || stages.get(board);
     if (!rectangular(board) || (pending && !sameBoard(board, pending))) return null;
-    const locked = pending ? pending.pos : null;
-    if (expected && (expected.type === 'match' || expected.type === 'push')) {
-      const next = step(board, pending, expected);
-      // A reference turn can need another manual drag before it lines up.
-      if (next && (next.turn || partner(next.board, next.pending.pos) ||
-          look(next.board, next.pending.pos, false, searchBudget).move)) return expected;
+    if (expected && (expected.type === 'match' || expected.type === 'push') &&
+        step(board, pending, expected)) return expected;
+    if (pending) return partner(board, pending.pos);
+    return (selected && findMatch(board, selected)) || findMatch(board) || look(board, !!puzzle).move || null;
+  }
+
+  // Keep the exact old deck when new geometry is needed. Renaming a face
+  // everywhere (both layers included) cannot change a move. Within each
+  // multiplicity use minimum-cost assignment to change the fewest face slots
+  // for this geometry. A slot is a row, column and depth, not a tile value.
+  function alignFaces(board, prior) {
+    function slots(grid) {
+      const groups = new Map();
+      grid.forEach((row, r) => row.forEach((value, c) => {
+        if (!value || value[0] === '#') return;
+        value.split('|').forEach((layer, d) => {
+          const name = layer.slice(layer.indexOf(':') + 1);
+          if (!groups.has(name)) groups.set(name, new Set());
+          groups.get(name).add((r * row.length + c) * 2 + d);
+        });
+      }));
+      return groups;
     }
-    if (locked) return partner(board, locked) || look(board, locked, false, searchBudget).move || null;
-    return (selected && findMatch(board, selected)) || findMatch(board) ||
-      look(board, null, !!puzzle, searchBudget).move || null;
+    const old = slots(prior), fresh = slots(board), names = new Map();
+    for (const copies of [2, 4]) {
+      const from = [...fresh].filter(([, set]) => set.size === copies);
+      const to = [...old].filter(([, set]) => set.size === copies);
+      const n = from.length;
+      if (n !== to.length) throw new Error('发牌张数不一致');
+      const cost = from.map(([, a]) => to.map(([, b]) => [...a].filter(i => !b.has(i)).length));
+      // Hungarian algorithm, row/column zero is the unmatched root.
+      const zeros = () => new Int16Array(n + 1);
+      const u = zeros(), v = zeros(), owner = zeros(), prev = zeros();
+      for (let i = 1; i <= n; i++) {
+        owner[0] = i;
+        const dist = zeros().fill(32767), seen = zeros();
+        let j = 0;
+        do {
+          seen[j] = 1;
+          const k = owner[j];
+          let next = 0, delta = 32767;
+          for (let h = 1; h <= n; h++) if (!seen[h]) {
+            const diff = cost[k - 1][h - 1] - u[k] - v[h];
+            if (diff < dist[h]) { dist[h] = diff; prev[h] = j; }
+            if (dist[h] < delta) { delta = dist[h]; next = h; }
+          }
+          for (let h = 0; h <= n; h++) {
+            if (seen[h]) { u[owner[h]] += delta; v[h] -= delta; }
+            else dist[h] -= delta;
+          }
+          j = next;
+        } while (owner[j]);
+        while (j) { owner[j] = owner[prev[j]]; j = prev[j]; }
+      }
+      for (let j = 1; j <= n; j++) names.set(from[owner[j] - 1][0], to[j - 1][0]);
+    }
+    return board.map(row => row.map(value => !value || value[0] === '#' ? value :
+      value.split('|').map(layer => {
+        const i = layer.indexOf(':') + 1;
+        return layer.slice(0, i) + names.get(layer.slice(i));
+      }).join('|')));
+  }
+
+  function compatibleDeal(prior, target, original, fallback) {
+    const solution = repair(prior.board, prior.solution, target);
+    if (solution || original) return { ...prior, solution };
+    const data = fallback();
+    data.board = alignFaces(data.board, prior.board);
+    if (!verifies(data.board, data.solution)) throw new Error('新路线未通过复盘');
+    return data;
+  }
+
+  // Retain an old seeded deal whenever its route still works or a verified
+  // alternative is found. This bounded search is never used to declare loss.
+  function repair(board, witness, target) {
+    if (verifies(board, witness)) return witness;
+    const seen = new Set(), route = [];
+    const preferred = witness.filter(m => m.type === 'match');
+    let budget = board.length * board[0].length <= 48 ? 500 : 112;
+    function search(current, i, used) {
+      if (i === preferred.length) return !target || used === target;
+      if (target && (used > target || target - used > preferred.length - i)) return false;
+      const key = (target ? used : '') + JSON.stringify(current);
+      if (seen.has(key) || budget <= 0) return false;
+      budget--;
+      seen.add(key);
+      function take(push, match) {
+        if (budget <= 0 && i + 1 !== preferred.length) return false;
+        const move = push ? { type: 'turn', pushes: [push], a: match.a, b: match.b } : match;
+        const next = apply(current, move);
+        if (!next) return false;
+        if (push) route.push(push);
+        route.push(match);
+        if (search(next, i + 1, used + Number(!!push))) return true;
+        route.length -= push ? 2 : 1;
+        return false;
+      }
+      if (take(null, preferred[i])) return true;
+      const groups = new Map();
+      for (let r = 0; r < current.length; r++) for (let c = 0; c < current[0].length; c++) {
+        const b = [r, c], face = playableFace(current, b);
+        if (!face) continue;
+        if (!groups.has(face)) groups.set(face, []);
+        for (const a of groups.get(face)) {
+          if (plan(current, a, b) && take(null, { type: 'match', a, b })) return true;
+        }
+        groups.get(face).push(b);
+      }
+      if (budget <= 0 || (target && used >= target)) return false;
+      let won = false;
+      visitPushes(current, (push, match) => {
+        won = take(push, match);
+        return won || budget <= 0;
+      });
+      return won;
+    }
+    return search(board, 0, 0) && verifies(board, route) ? route : null;
   }
 
   globalThis.MJRules = Object.freeze({
-    version: '5.0.0', storageVersion: '5.0.0',
-    matchPlan, findMatch, path, preview, apply, step, suggest, assess, rearrange,
+    version: '5.0.1', storageVersion: '5.0.0',
+    matchPlan, findMatch, path, preview, apply, step, suggest, assess, compatibleDeal, rearrange,
     inspectCell, isObstacle, playableFace, shownFace, countTiles, unlockRandom
   });
 })();
@@ -2540,7 +2620,7 @@ body {
 
   // Indices in cells refer to the original tiles. Plan with identities first,
   // assigning faces only after the whole removal order has been determined.
-  function layout(spec, run, reach, random) {
+  function layout(spec, run, reach, random, strict) {
     const { rows, cols, tiles, fixed = 0 } = spec;
     const n = rows * cols;
     // Each layer has its own identity. Only the top travels in cells;
@@ -2617,14 +2697,13 @@ body {
         if (right !== -1 && v !== -1) edge(right, v, aligned, i);
         if (right !== -1 && below[c] !== -1) edge(right, below[c], aligned, i);
       }
-      return direct.length ? direct : aligned;
+      return (strict && leader !== -1) || direct.length ? direct : aligned;
     }
 
     function remove([i, j, leader, corner]) {
       if (j - i === 1 || j - i === cols) adjacent++;
       pairs.push([cells[i], cells[j]]);
-      // A second manual leg carries the whole stack to the corner.
-      // An automatic alignment, in contrast, exposes its base in place.
+      // Reconstruct pre-upgrade identities only. Never offer this trace as a solution.
       if (corner !== undefined) {
         const from = point(leader);
         const delta = point(corner).map((v, k) => v - from[k]);
@@ -2695,7 +2774,9 @@ body {
       links(true);
       let next = push();
       if (!next.length) return null;
-      const limit = run + Math.floor(random() * 3) - 1;
+      const limit = strict && spec.target
+        ? Math.max(1, Math.floor((tiles / 2 - pairs.length - 4) / Math.max(1, spec.target - pushTurns + 1) + random()))
+        : run + Math.floor(random() * 3) - 1;
       for (let i = 0; (i < limit || pairs.length >= tiles / 2 - 6) && next.length; i++) {
         remove(draw(next));
         next = links();
@@ -2740,9 +2821,23 @@ body {
     return faces;
   }
 
+  // Historical shape traces tell us which original identities received seals.
+  // No save, hint or move is replayed here. Real play always uses rules.step.
+  function trace(state, move, strict) {
+    if (strict || move.type !== 'push') return rules.step(state.board, state.pending, move);
+    const plan = rules.preview(state.board, move.from, move.dir, move.steps);
+    if (!plan || plan.steps !== move.steps) return null;
+    const board = state.board.map(row => row.slice());
+    for (const [r, c] of plan.cells) board[r][c] = null;
+    for (const [r, c] of plan.cells) {
+      board[r + plan.dir[0] * plan.steps][c + plan.dir[1] * plan.steps] = state.board[r][c];
+    }
+    return { board, plan };
+  }
+
   // Follow the original tops until they first border a removal. A passenger
   // can start dark, but cannot start frozen. A leader must already be open.
-  function addSeals(board, solution, spec, random) {
+  function addSeals(board, solution, spec, random, strict) {
     const { dark = 0, ice = 0 } = spec;
     if (!dark && !ice) return true;
     const tracked = board.map((row, r) => row.map((value, c) =>
@@ -2750,7 +2845,7 @@ body {
     const candidates = [];
     let state = { board, pending: null };
     for (const move of solution) {
-      state = rules.step(state.board, state.pending, move);
+      state = trace(state, move, strict);
       if (!state) return false;
       if (move.type === 'push') {
         const { cells, dir, steps } = state.plan;
@@ -2790,10 +2885,10 @@ body {
     return [run, Math.min(spec.cols - 1, 6), Math.floor(spec.tiles / 9), Math.ceil(spec.tiles / 4)];
   }
 
-  function deal(spec, shapeSeed, random) {
+  function deal(spec, shapeSeed, random, strict) {
     const [run, reach, low, high] = settings(spec);
-    const shape = layout(spec, run, reach, generator(shapeSeed));
-    if (!shape || shape.pushTurns < low || shape.pushTurns > high) return null;
+    const shape = layout(spec, run, reach, generator(shapeSeed), strict);
+    if (!shape || shape.pushTurns < low || shape.pushTurns > (strict && spec.target ? Math.max(high, spec.target) : high)) return null;
     const { pairs, solution, blocked, initial, under, obstacles } = shape;
     // Limit levels sample routes with the same number of actual drags.
     // This keeps the chapter preview accurate across different seeds.
@@ -2809,14 +2904,14 @@ body {
       if (obstacles.has(i)) return obstacles.get(i);
       return under[id] === -1 ? labels[id] : labels[id] + '|' + labels[under[id]];
     }));
-    if (!addSeals(board, solution, spec, random) || !rules.findMatch(board)) return null;
+    if (!addSeals(board, solution, spec, random, strict) || !rules.findMatch(board)) return null;
 
     // A geometric plan is only a candidate. Revalidate every move of the
     // decorated deal with the very same locks and releases as the controller.
     let state = { board, pending: null }, pushes = 0;
     for (const move of solution) {
       if (move.type === 'push') pushes++;
-      state = rules.step(state.board, state.pending, move);
+      state = trace(state, move, strict);
       if (!state) return null;
     }
     if (state.pending || rules.countTiles(state.board)) return null;
@@ -2859,15 +2954,40 @@ body {
     [5, 17, 18, 27, 32, 41, 57, 59, 70, 74, 94, 122, 124, 138, 141, 143]
   ];
 
-  function generate(spec, pool, seed) {
+  // Fallback geometry satisfies single-drag turns, including the exact push
+  // counts on capped tables. Keep saved deals pinned to their original layout.
+  const single = [null, null,
+    [22, 23, 28, 29, 41, 43, 46, 47, 55, 66, 70, 73, 78, 81, 87, 90, 91, 104, 108, 112, 133, 147, 151, 164, 165, 171, 172, 173, 187, 189, 192, 197, 202, 204, 216, 218, 219, 236, 245, 251, 253, 257, 260, 261, 268, 274, 275, 282],
+    [7, 44, 58, 85, 94, 111, 112, 122, 145, 176, 192, 203, 208, 221, 227, 248, 253, 276, 292, 316, 376, 446, 447, 487, 489, 498, 501, 505, 507, 511, 512, 520, 553, 558, 567, 577, 591, 638, 642, 646, 712, 726, 735, 810, 815, 820, 843, 879],
+    [78, 91, 131, 202, 349, 401, 608, 684, 805, 816, 1256, 1263, 1309, 1375, 1384, 1470],
+    [7, 44, 58, 85, 94, 111, 112, 122, 145, 176, 192, 203, 208, 221, 227, 248],
+    [10, 12, 79, 84, 95, 140, 142, 166, 178, 214, 223, 229, 230, 254, 276, 279],
+    [44, 361, 432, 489, 493, 629, 655, 970, 1362, 1482, 1734, 1908, 2467, 2584, 2590, 2891],
+    [36, 170, 360, 380, 446, 461, 532, 635, 728, 782, 813, 1010, 1085, 1151, 1305, 1317],
+    [6, 11, 12, 29, 32, 34, 41, 43, 48, 66, 91, 95, 96, 98, 101, 104],
+    [5, 10, 41, 71, 81, 115, 138, 144, 154, 157, 170, 177, 226, 250, 276, 281],
+    [65, 225, 257, 261, 273, 287, 355, 554, 686, 732, 740, 861, 919, 1057, 1058, 1091],
+    [5, 20, 62, 85, 206, 217, 234, 238, 288, 561, 569, 666, 749, 829, 868, 881],
+    [3, 9, 12, 13, 21, 22, 25, 46, 48, 52, 54, 61, 64, 67, 71, 82],
+    [4, 86, 95, 96, 111, 125, 192, 223, 264, 336, 371, 495, 532, 548, 550, 563],
+    [497, 806, 873, 1178, 2919, 3055, 4070, 4241],
+    [1891, 4664, 9596, 25205, 30213, 30974, 32298, 41312],
+    [22, 23, 28, 29, 41, 43, 46, 47, 55, 66, 70, 73, 78, 81, 87, 90],
+    [7, 44, 58, 85, 94, 111, 112, 122, 145, 176, 192, 203, 208, 221, 227, 248],
+    [0, 22, 35, 39, 44, 45, 62, 65, 71, 86, 91, 125, 132, 138, 139, 149],
+    [12, 28, 31, 40, 43, 52, 65, 73, 76, 78, 86, 92, 93, 104, 108, 110],
+    [5, 15, 17, 31, 39, 56, 96, 119, 122, 184, 192, 229, 239, 245, 268, 289]
+  ];
+
+  function generate(spec, pool, seed, strict) {
     const random = generator(seed);
     for (let i = 0; i < 3; i++) {
-      const result = deal(spec, Math.floor(random() * 4294967296), random);
+      const result = deal(spec, Math.floor(random() * 4294967296), random, strict);
       if (result) return result;
     }
     const start = Math.floor(random() * pool.length);
     for (let i = 0; i < pool.length; i++) {
-      const result = deal(spec, pool[(start + i) % pool.length], random);
+      const result = deal(spec, pool[(start + i) % pool.length], random, strict);
       if (result) return result;
     }
     throw new Error('没有通过复盘的牌局');
@@ -2885,17 +3005,22 @@ body {
       title, rows, cols, tiles, maxPushesHint: slack ? target + slack : null };
   }
 
-  function create(level, seed = 0) {
+  function compatible(spec, pool, seed, index, original) {
+    const prior = generate(spec, pool, seed, false);
+    return rules.compatibleDeal(prior, spec.target, original, () => generate(spec, single[index], seed, true));
+  }
+
+  function create(level, seed = 0, original = false) {
     const spec = specFor(level);
     if (!Number.isInteger(seed)) throw new TypeError('种子须为整数');
-    return level === 1 ? tutorial() : generate(spec, layouts[level], seed);
+    return level === 1 ? tutorial() : compatible(spec, layouts[level], seed, level, original);
   }
 
   function createArcade(wave, seed = 0) {
     if (!Number.isSafeInteger(wave) || wave < 1) throw new RangeError('桌数须为正整数');
     if (!Number.isInteger(seed)) throw new TypeError('种子须为整数');
     const i = Math.min(wave, arcade.length) - 1;
-    const data = generate(arcade[i], arcadeLayouts[i], seed ^ Math.imul(wave - 1, 0x9e3779b1));
+    const data = compatible(arcade[i], arcadeLayouts[i], seed ^ Math.imul(wave - 1, 0x9e3779b1), levels.length + i, false);
     data.wave = wave;
     return data;
   }
@@ -2956,7 +3081,7 @@ body {
 
   // Indices in cells refer to the original tiles. Plan with identities first,
   // assigning faces only after the whole removal order has been determined.
-  function layout(rows, cols, run, reach, random) {
+  function layout(rows, cols, run, reach, random, strict) {
     const n = rows * cols;
     const cells = Array.from({ length: n }, (_, i) => i);
     const blocked = new Uint8Array(n * n);
@@ -3008,16 +3133,14 @@ body {
         if (right !== -1 && v !== -1) edge(right, v, aligned, i);
         if (right !== -1 && below[c] !== -1) edge(right, below[c], aligned, i);
       }
-      return direct.length ? direct : aligned;
+      return (strict && leader !== -1) || direct.length ? direct : aligned;
     }
 
     function remove([i, j, leader, corner]) {
       if (j - i === 1 || j - i === cols) adjacent++;
       pairs.push([cells[i], cells[j]]);
       cells[i] = cells[j] = -1;
-      // Keep the seeded deal and all subsequent positions unchanged. If a
-      // pushed pair used an empty corner, the player must now move the held
-      // tile there explicitly. Both legs are clear by construction in links.
+      // Reconstruct pre-upgrade identities only. Never offer this trace as a solution.
       if (corner !== undefined) {
         const from = point(leader);
         const delta = point(corner).map((v, k) => v - from[k]);
@@ -3176,10 +3299,18 @@ body {
     ]
   ];
 
-  function deal(level, shapeSeed, random) {
+  const single = [null, null,
+    [22, 23, 28, 29, 41, 43, 46, 47, 55, 66, 70, 73, 78, 81, 87, 90, 91, 104, 108, 112, 133, 147, 151, 164, 165, 171, 172, 173, 187, 189, 192, 197, 202, 204, 216, 218, 219, 236, 245, 251, 253, 257, 260, 261, 268, 274, 275, 282],
+    [7, 44, 58, 85, 94, 111, 112, 122, 145, 176, 192, 203, 208, 221, 227, 248, 253, 276, 292, 316, 376, 446, 447, 487, 489, 498, 501, 505, 507, 511, 512, 520, 553, 558, 567, 577, 591, 638, 642, 646, 712, 726, 735, 810, 815, 820, 843, 879],
+    [13, 36, 45, 89, 139, 192, 197, 214, 277, 282, 283, 296, 328, 337, 380, 409, 427, 460, 472, 473, 475, 494, 550, 573, 578, 592, 673, 722, 787, 792, 823, 847, 870, 880, 924, 930, 932, 979, 1059, 1089, 1106, 1133, 1189, 1196, 1204, 1252, 1334, 1339],
+    [36, 170, 360, 380, 461, 728, 782, 1010, 1085, 1151, 1305, 1317, 1478, 1485, 1527, 1867, 2085, 2319, 2499, 2809, 3011, 3459, 3464, 3521, 3743, 3893, 4114, 4200, 4397, 4618, 4927, 5225, 5367, 5621, 5908, 6167, 6288, 6351, 6448, 7235, 7281, 7399, 7897, 8046, 8067, 8325, 8332, 8565],
+    [69, 282, 311, 1544, 1561, 1868, 2708, 2855, 3017, 3561, 3579, 3612, 3631, 3653, 3841, 3945, 4195, 4357, 5104, 5425, 5464, 5679, 5743, 5747, 5852, 6085, 6503, 6620, 6842, 6865, 6939, 7189, 7444, 7460, 7510, 7566, 7620, 7686, 7889, 8237, 8575, 8811, 9015, 9217, 9398, 9531]
+  ];
+
+  function deal(level, shapeSeed, random, strict) {
     const [rows, cols] = sizes[level];
     const [run, reach, low, high] = settings[level];
-    const shape = layout(rows, cols, run, reach, generator(shapeSeed));
+    const shape = layout(rows, cols, run, reach, generator(shapeSeed), strict);
     if (!shape) return null;
     const { pairs, solution, blocked } = shape;
     if (shape.pushTurns < low || shape.pushTurns > high) return null;
@@ -3193,17 +3324,22 @@ body {
     return { board, solution };
   }
 
-  function create(level, seed = 0) {
+  function create(level, seed = 0, original = false) {
     if (!Number.isInteger(level) || level < 1 || level > 6) throw new RangeError('关卡须为 1 至 6');
     if (!Number.isInteger(seed)) throw new TypeError('种子须为整数');
     if (level === 1) return tutorial();
+    const prior = generate(level, seed, false);
+    return globalThis.MJRules.compatibleDeal(prior, null, original, () => generate(level, seed, true));
+  }
+
+  function generate(level, seed, strict) {
     const random = generator(seed);
     for (let attempt = 0; attempt < 3; attempt++) {
-      const result = deal(level, Math.floor(random() * 4294967296), random);
+      const result = deal(level, Math.floor(random() * 4294967296), random, strict);
       if (result) return result;
     }
-    const pool = layouts[level];
-    return deal(level, pool[Math.floor(random() * pool.length)], random);
+    const pool = (strict ? single : layouts)[level];
+    return deal(level, pool[Math.floor(random() * pool.length)], random, strict);
   }
 
   function rearrange(board, seed, pending) {
@@ -3987,7 +4123,7 @@ body {
     const stageEl = document.createElement('div');
     stageEl.className = 'mj-stage';
     stageEl.setAttribute('role', 'grid');
-    stageEl.setAttribute('aria-label', '麻将牌阵。没手推时，同牌可沿空格自动对齐一次。手推后只能用锁定牌横竖直消，中间不能有挡牌。方向键移焦，回车或空格点选，Shift 加方向键推牌，Esc 取消复位。');
+    stageEl.setAttribute('aria-label', '麻将牌阵。没手推时，同牌可沿空格自动对齐一次。每手最多直推一次，可跨多格。发起牌须与同牌横竖直连，否则复位。方向键移焦，回车或空格点选，Shift 加方向键推牌，Esc 取消复位。');
 
     const gridBgEl = document.createElement('div');
     gridBgEl.className = 'mj-grid-bg';
@@ -4156,7 +4292,7 @@ body {
     menu.className = 'mj-chooser mj-menu';
     menu.setAttribute('aria-labelledby', 'mj-menu-title');
     const chapterHelp = [
-      '未手推可自动对齐一次。手推每次计一推，必须用发起牌横竖直消，取消复位不计推。',
+      '未手推可自动对齐一次。每手最多直推一次，可跨多格。发起牌未直连同牌就复位，不计推。',
       '消除上下左右的邻牌，金羽暗牌就会翻开。暗牌能被带动，不能主动推。',
       '消除上下左右的邻牌破冰。冰封牌、茶杯和镇纸均挡路，器物不用消。',
       '角标 2 表示双层，只消上面一张。长按可放大牌面，双指可缩放。'
@@ -4250,7 +4386,6 @@ body {
     let toastToken = 0;
     let toastSource = null;
     let pendingPushSnap = null; // 拖动松手后等待 render('push') 衔接吸附
-    let pendingSnapFallbackTimer = null;
     const effects = [];
     let nextEffect = 0;
     let effectFrame = null;
@@ -4523,7 +4658,7 @@ body {
       const name = rules.playableFace(state.board, held);
       const ready = state.board.some((row,r) => row.some((face,c) =>
         face && isPartner(state, [r,c])));
-      ruleTip.textContent = '锁定' + name + ' · ' + (ready ? '点青框同牌完成' : '继续推到横竖直连');
+      ruleTip.textContent = '锁定' + name + ' · ' + (ready ? '点青框同牌完成' : '请取消复位');
       cancelBtn.dataset.pushes = String(state.pending.steps);
       cancelBtn.title = '取消这轮 ' + state.pending.steps + ' 次推牌，恢复原位';
       cancelBtn.setAttribute('aria-label', '取消复位，' + cancelBtn.title);
@@ -4562,7 +4697,7 @@ body {
         el.setAttribute('aria-colindex', vc + 1);
         el.setAttribute(
           'aria-label',
-          `${label}，第${vr + 1}行第${vc + 1}列${held ? '，已锁定，可继续推或取消复位' : partner ? '，可点选完成推消' : isSelected ? '，已选中' : ''}`
+          `${label}，第${vr + 1}行第${vc + 1}列${held ? '，已锁定，请点直连同牌或取消复位' : partner ? '，可点选完成推消' : isSelected ? '，已选中' : ''}`
         );
         if (isSelected) setTabStop(el);
       }
@@ -5086,10 +5221,7 @@ body {
       // 检查是否刚好承接自本地手势拖拽释放
       const snap = pendingPushSnap;
       pendingPushSnap = null;
-      if (pendingSnapFallbackTimer) {
-        clearTimeout(pendingSnapFallbackTimer);
-        pendingSnapFallbackTimer = null;
-      }
+
 
       isAnimating = true;
       updateChrome(state);
@@ -5414,9 +5546,9 @@ body {
         const threshold = Math.max(7, Math.min(13, Math.min(metrics.tileW, metrics.tileH) * 0.22));
         if (dist < threshold) return;
         hideLoupe();
-        if (currentState.pending && !isHeld(drag.from)) {
-          cancelHeld();
-          showToast('只能推金框牌，已取消复位');
+        if (currentState.pending) {
+          cancelDrag(false);
+          showToast('每手只推一次，请点青框同牌或取消复位');
           return;
         }
         drag.phase = 'dragging';
@@ -5424,11 +5556,24 @@ body {
         clearHint();
       }
 
-      const rawDelta = drag.axis === 'x' ? dx : dy;
+      const horizontal = drag.axis === 'x';
+      const rawDelta = horizontal ? dx : dy;
+      const cross = Math.abs(horizontal ? dy : dx);
+      // Reject a second leg even if the finger later comes back on axis.
+      if (!drag.sign) drag.sign = Math.sign(rawDelta);
+      drag.farthest = Math.max(drag.farthest || 0, rawDelta * drag.sign);
+      if (cross > Math.max(10, (horizontal ? metrics.tileH : metrics.tileW) * .46) ||
+          drag.farthest - rawDelta * drag.sign > Math.max(10, (horizontal ? metrics.tileW : metrics.tileH) * .65)) {
+        cancelDrag(true);
+        showToast('只能直推一次，已复位');
+        return;
+      }
       applyDragPreview(drag, rawDelta);
     }
 
     function finishPointer(e, cancelled) {
+      // A fast flick may not have emitted the last pointermove.
+      if (!cancelled && drag?.pointerId === e.pointerId) onStagePointerMove(e);
       activePointers.delete(e.pointerId);
       const wasMultiLocked = multiTouchLocked;
       if (activePointers.size === 0) {
@@ -5481,21 +5626,18 @@ body {
           offsetY: finished.offsetY
         };
 
-        // 兜底：若宿主未响应 render('push')，自动弹回原位避免卡在半途
-        if (pendingSnapFallbackTimer) clearTimeout(pendingSnapFallbackTimer);
-        pendingSnapFallbackTimer = setTimeout(() => {
-          if (pendingPushSnap) {
-            pendingPushSnap = null;
-            repositionAllTiles();
-          }
-          pendingSnapFallbackTimer = null;
-        }, 120);
-
-        if (typeof act.push === 'function') {
-          act.push(pushFrom, pushDir, pushSteps);
+        // render('push') consumes the snap synchronously. A rejected landing
+        // must also remove the drag class and restore every passenger.
+        act.push?.(pushFrom, pushDir, pushSteps);
+        if (pendingPushSnap) {
+          pendingPushSnap = null;
+          drag = finished;
+          resetDragVisuals(true);
+          drag = null;
         }
       } else {
-        // 位移不足一格或推不动：平滑回弹
+        // 位移不足一格或推不动时，原桌不变
+        showToast(!cap.hidden && cap.textContent === '余 0 推' ? '推数已用完，可撤销或打乱' : '未到可推的空位，已复位');
         drag = finished;
         resetDragVisuals(true);
         drag = null;
@@ -5623,9 +5765,8 @@ body {
       hideToast('keys');
       if (e.shiftKey) {
         if (e.repeat) return;
-        if (currentState.pending && !isHeld([r,c])) {
-          cancelHeld();
-          showToast('只能推金框牌，已取消复位');
+        if (currentState.pending) {
+          showToast('每手只推一次，请点青框同牌或取消复位');
           return;
         }
         // Direction follows the visual board after rotation.
@@ -5905,7 +6046,6 @@ body {
       cancelDrag(false);
       cancelOngoingAnimations();
       if (toastTimer) clearTimeout(toastTimer);
-      if (pendingSnapFallbackTimer) clearTimeout(pendingSnapFallbackTimer);
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       if (resizeObserver) resizeObserver.disconnect();
       window.removeEventListener('pointerup', onStagePointerUp);
@@ -5938,7 +6078,7 @@ body {
 })(function () {
   'use strict';
   const principles = Object.freeze([
-    '横竖没挡，点两张', '没手推，沿空位自动对齐', '手推后，锁定牌须横竖直连'
+    '横竖没挡，点两张', '没手推，沿空位自动对齐', '每手只推一次，发起牌须横竖直连'
   ]);
   const goal = '点两张一样的牌，清空整桌';
   const note = '不能穿牌或绕边，点错复位';
@@ -6026,10 +6166,10 @@ body {
       if (type==='match') return match(move.a,move.b);
       if (type==='assist') return guide().type==='push' ? dispatch(guide()) : publish();
       if (type==='push') {
-        if (pending && !same(move.from,pending.pos)) return cancel(true);
+        if (pending) return publish('no','每手只推一次，请点直连同牌');
         const result=rules.step(board,pending,move);
         selected=null;
-        if (!result) return publish('no',prompt());
+        if (!result) return publish('no','未能直连同牌，已复位');
         const target=guide();
         if (target.type!=='push' || !same(move.from,target.from) ||
             !same(move.dir,target.dir) || move.steps!==target.steps) {
@@ -6059,7 +6199,7 @@ body {
     reset('intro');
     return {get state(){return state;}, dispatch};
   }
-  return Object.freeze({version:'4.1.1',goal,note,principles,create});
+  return Object.freeze({version:'4.1.2',goal,note,principles,create});
 });
 
 </script>
@@ -6480,6 +6620,7 @@ function action(layout,from,to) {
   const dx=to[0]-from[0],dy=to[1]-from[1];
   const up=Math.abs(dy)>Math.abs(dx);
   const d=up?dy:dx, pitch=up?layout.ch:layout.cw;
+  if(Math.abs(up?dx:dy)>Math.max(10,(up?layout.cw:layout.ch)*.46))return null;
   if(Math.abs(d)<.29*pitch)return b && is(a.pos,b.pos)?a:null;
   const sign=Math.sign(d);
   return {type:'push',from:a.pos,dir:up?[sign,0]:[0,sign],steps:Math.max(1,Math.round(Math.abs(d)/pitch))};
@@ -6616,7 +6757,7 @@ function draw(c,o) {
       drawBird(c,{x:right-rw,y:headY-rw/2,w:rw,h:rw,pose:'idle',timeMs:t,reduced:o.reduced});
       const a=top+cap+5*k,notesH=Math.min(h*.132,76*k),b=buttonY-notesH;
       const rowH=(b-a)/3;
-      const captions=[['横竖没挡','点两张'],['没手推','沿空位自动对齐'],['手推后','锁定牌须横竖直连']];
+      const captions=[['横竖没挡','点两张'],['没手推','沿空位自动对齐'],['每手只推一次','发起牌须横竖直连']];
       for(let i=0;i<3;i++){
         const cy=a+rowH*(i+.5),tx=left+bw*.485;
         divider(a+rowH*i);
@@ -6649,7 +6790,7 @@ function draw(c,o) {
         }
         drawBird(c,{x:m-bird/2,y:ly-bird/2,w:bird,h:bird,pose:'win',timeMs:t,reduced:o.reduced});
         text('清台啦！',m,top+body*.72,36,cream,bw*.76,null,true,true);
-        text('点同牌可对齐  ·  手推后须直连',m,top+body*.845,16,sun,bw-8*k);
+        text('每手只推一次  ·  推后须直连',m,top+body*.845,16,sun,bw-8*k);
       }else{
         const free=base-top-11*k;
         const bird=Math.min(free*.62,bw*.31),ty=top+free*.325;
@@ -6751,7 +6892,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
           <details class="tea-details">
             <summary>推牌、机关与键盘操作</summary>
             <p>同一行或同一列的相同牌，紧挨着或中间全空都能消。不能斜穿、穿牌或绕到桌外。这一手没推过牌时，一张牌沿空位滑一次能与另一张直连，就直接点两张，自动对齐不计推数。</p>
-            <p>按住一张牌上下左右拖，能带动前方相连的一排。推后只认金框锁定的发起牌，不再自动对齐。可以连续推它，直到与同牌横竖直连、中间全空，再点青框同牌。点错、再点原牌、点「取消复位」或按 Esc 会退回推前。按数字 2 到 9 再按 Shift 和方向键，可在正式桌推多格。正式推消可一次撤销。</p>
+            <p>每手最多直推一次，可以跨多格或带动前方相连的一排。松手时发起牌须与同牌横竖直连，中间全空，否则整排复位。金框锁定后，点青框同牌消除，不能再推或自动对齐。点错、再点原牌、点「取消复位」或按 Esc 会退回推前。按数字 2 到 9 再按 Shift 和方向键，可在正式桌推多格。正式推消可一次撤销。</p>
             <p>用方向键移到另一张牌，回车或空格选牌。按住 Shift 和方向键推一格。练习时也能用“上推五万”。</p>
             <p>长按看大图，双指缩放。消掉上下左右的邻牌，可翻开金羽暗牌或解开冰封。暗牌能被带动，冰封牌和器物都挡路。角标 2 表示双层，先消上层。限推关每次手推都计数，取消本手可退回。</p>
             <p>限时连消从 45 秒开始，最多 60 秒。3.8 秒内再消可续连，每五连随机翻牌或破冰。查看玩法或切到后台会暂停。</p>
@@ -6950,6 +7091,10 @@ return Object.freeze({draw,action,sparrow:drawBird});
       const vertical=Math.abs(dy)>Math.abs(dx);
       const dist=vertical?dy:dx;
       const pitch=vertical ? slots[4].offsetTop-slots[0].offsetTop : slots[1].offsetLeft-slots[0].offsetLeft;
+      if (Math.abs(dist) >= Math.max(9,pitch*.30) && drag.vertical == null) drag.vertical = vertical;
+      if ((drag.vertical != null && drag.vertical !== vertical && Math.abs(dist) >= pitch*.30) ||
+          Math.abs(vertical ? dx : dy) > Math.max(10,pitch*.46)) drag.bent = true;
+      if (drag.bent) return {type:'cancel'};
       const dir=vertical ? [Math.sign(dy),0] : [0,Math.sign(dx)];
       const steps=Math.max(1, Math.round(Math.abs(dist)/pitch));
       const from=position(drag.button);
@@ -7058,14 +7203,14 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   // Save the generated deal plus legal inputs. Never trust a pasted board,
   // victory flag, undo snapshot, or hint supplied by local storage.
-  function newGame(level, seed, mode = 'classic', legacy = false) {
+  function newGame(level, seed, mode = 'classic', legacy = false, original = false) {
     const clock = mode === 'arcade' ? arcade.create() : null;
     const source = legacy ? globalThis.MJLegacy : levels;
     const deal = clock ? levels.createArcade(1, seed) :
-      puzzle(mode) ? challenge.create(seed) : source.create(level, seed);
+      puzzle(mode) ? challenge.create(seed) : source.create(level, seed, original);
     return {
-      mode, level, seed, legacy, clock, board: deal.board, solution: deal.solution,
-      maxPushes: deal.maxPushes ?? null, history: [], cursor: 0, onPath: true, won: false,
+      mode, level, seed, legacy, original, clock, board: deal.board, solution: deal.solution || [],
+      maxPushes: deal.maxPushes ?? null, history: [], cursor: 0, onPath: Array.isArray(deal.solution), won: false,
       assisted: false, notices: new Set(),
       pushes: 0, bestPushes: puzzle(mode) ? bestFor(seed) : null, newBest: false
     };
@@ -7132,7 +7277,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
     const numbers = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isSafeInteger);
     if (numbers(data, 4)) return { type: 'match', a: data.slice(0, 2), b: data.slice(2) };
     if (data.length !== 3 || data[0] !== 't' || !numbers(data[2], 4) ||
-        !Array.isArray(data[1]) || !data[1].length || !data[1].every(m => numbers(m, 5))) return null;
+        !Array.isArray(data[1]) || data[1].length !== 1 || !data[1].every(m => numbers(m, 5))) return null;
     const pushes = data[1].map(m => ({ type: 'push', from: m.slice(0, 2), dir: m.slice(2, 4), steps: m[4] }));
     return { type: 'turn', pushes, a: data[2].slice(0, 2), b: data[2].slice(2) };
   }
@@ -7185,8 +7330,10 @@ return Object.freeze({draw,action,sparrow:drawBird});
       // invalid suffixes. If storage is full, leave the old slot untouched.
       if (Object.values(slots).includes(key) || key.startsWith('mahjong-link:best:v4:')) {
         const raw = localStorage.getItem(key);
-        if (raw && raw !== 'null' && read(key)?.version !== version) {
-          const archive = 'mahjong-link:archive:4.1.1:' + key;
+        const prior = raw && read(key);
+        const oldLayout = key === slots.classic && prior?.version === version && !prior.layout;
+        if (raw && raw !== 'null' && (oldLayout || prior?.version !== version)) {
+          const archive = 'mahjong-link:archive:' + (oldLayout ? '4.2.1:' : '4.1.1:') + key;
           const backup = localStorage.getItem(archive);
           if (backup === null || backup === 'null') {
             localStorage.setItem(archive, raw);
@@ -7236,7 +7383,8 @@ return Object.freeze({draw,action,sparrow:drawBird});
       return null;
     }
     const legacy = mode === 'classic' && data.level > 3 && (data.version !== version || data.legacy === true);
-    const saved = newGame(mode === 'classic' ? data.level : 1, data.seed, mode, legacy);
+    const saved = newGame(mode === 'classic' ? data.level : 1, data.seed, mode, legacy,
+      mode === 'classic' && data.layout !== 2);
     if (boot) {
       if (typeof profile.sound !== 'boolean' && typeof data.sound === 'boolean') sound = data.sound;
       if (typeof profile.music !== 'boolean' && typeof data.music === 'boolean') music = data.music;
@@ -7251,6 +7399,11 @@ return Object.freeze({draw,action,sparrow:drawBird});
         break;
       }
     }
+    // A not-yet-played table may safely use the repaired route. Once even a
+    // single move is accepted, its positions remain tied to the historical deal.
+    if (saved.original && data.layout !== 1 && !saved.onPath && !data.moves.length) {
+      return newGame(saved.level, saved.seed, mode, legacy);
+    }
     return saved;
   }
 
@@ -7264,7 +7417,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
     // A timed round never replaces a resumable table or the last selected mode.
     if (mode === 'arcade') return;
     sessions.set(mode, game);
-    const data = mode === 'classic' ? { level, seed, legacy: game.legacy } : { mode, seed, dealId: challenge.dealId(seed) };
+    const data = mode === 'classic' ? { level, seed, legacy: game.legacy, layout: game.original ? 1 : 2 } : { mode, seed, dealId: challenge.dealId(seed) };
     if (write(slots[mode], { version, ...data, sound, music, moves: history.map(pack) }) &&
         mode !== savedMode && write(modeSlot, mode)) savedMode = mode;
   }
@@ -7485,7 +7638,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
     ['自动对齐', '直接点两张四条，沿空位自动对齐，不计推数。'],
     ['整组推', '把第三行二筒向右推一格，三条跟着走，五万不动。'],
     ['推哪张就消哪张', '二筒已锁定，点上方的二筒完成。点别的牌会复位。'],
-    ['连续挪同一张', '把左上角八条往右推两格，也可以分两次推。'],
+    ['一推跨多格', '把左上角八条一次向右推两格，不能分两次推。'],
     ['推消', '点底行的八条，消掉这一对才能给三万让路。'],
     ['隔空消', '两张三万中间已空，点它们就能消。'],
     ['自动对齐', '点两张七筒，让它们自动对齐。'],
@@ -7537,7 +7690,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
           '向' + dir + '推' + move.steps + '格，直连后再点同牌。'];
       } else if (stage) {
         const face = value(board, lock().pos);
-        step = ['待配', move ? '点另一张' + face + '完成推消。' : '继续挪这张' + face + '，或取消复位。'];
+        step = ['待配', move ? '点另一张' + face + '完成推消。' : '请取消复位。'];
       } else if (move) {
         const aligned = rules.matchPlan(board, move.a, move.b).slide;
         step = [aligned ? '自动对齐' : '直连', '点两张' + value(board, move.a) +
@@ -7763,7 +7916,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
         message(saveWarning);
         saveWarning = '';
       } else if ((game.level !== 1 || game.mode !== 'classic') && watch?.kind === 'stuck') {
-        message('可继续推同一张，横竖直连后再消');
+        message('每手只推一次，直连后点同牌');
       }
     }
     const result = render(event);
@@ -7777,8 +7930,8 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function cancelPending() {
     if (teaching || !stage) return;
-    // The committed game was never touched. Dropping every temporary step
-    // restores exactly the origin, even for chained turns and group pushes.
+    // The committed game was never touched. Dropping the preview
+    // restores exactly the origin, including all passengers.
     stage = null;
     selected = null;
     guide();
@@ -7855,12 +8008,13 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function push(from, dir, steps) {
     if (blocked()) return;
+    if (stage) return message('每手只推一次，请点青框同牌或取消复位');
     if (atLimit()) return message('推数用完了，可直接配对、撤销或打乱');
     const plan = preview(from, dir, steps);
     if (!plan) return;
     const move = { type: 'push', from: plan.from, dir: plan.dir, steps: plan.steps };
     const result = rules.step(shownBoard(), lock(), move);
-    if (!result) return;
+    if (!result) return message('未能直连同牌，已复位');
     resetWatch();
     stage = result;
     selected = lock().pos.slice();
@@ -7892,7 +8046,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
     if (blocked()) return;
     const move = recommendation();
     if (!move && atLimit()) return message(stage ? '推数用完了，可取消本手复位' : '推数用完了，可撤销、打乱或重开');
-    if (!move) return message(stage ? '可以继续挪同一张，或取消复位' : '可撤销上一步，换个方向试试');
+    if (!move) return message(stage ? '请点青框同牌或取消复位' : '没有能直连的推法，可撤销或打乱');
     if (!stage && selected && !same(move.a, selected) && !same(move.b, selected)) {
       selected = null;
       render({ type: 'update' });
