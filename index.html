@@ -4,9 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#073f32">
-    <meta name="description" content="麻将连连看。没手推时可沿空位自动对齐。手推后锁定牌须与同牌横竖直连，配对前可连续挪同一张，取消即复位。六关经典闯关、每日一题和一推清台，随时续玩。">
+    <meta name="description" content="麻将连连看。没手推时可沿空位自动对齐。手推后锁定牌须与同牌横竖直连，配对前可连续挪同一张，取消即复位。四章十六关、限时连消、每日一题和一推清台，随时续玩。">
     <link rel="icon" href="data:,">
-    <style>/* 麻将连连看 — 牌桌与界面样式（完全离线，无外部依赖） */
+    <style>
+/* 麻将连连看 — 牌桌与界面样式（完全离线，无外部依赖） */
 
 :root {
   --mj-bg-deep: #052b22;
@@ -1261,8 +1262,197 @@ body {
   .mj-tile.is-hint .mj-face-front { outline: 2px solid var(--mj-gold); }
 
 }
+
+/* Chapter navigation shares the table's compact controls. Landscape phones
+   use both side rails so a 12×9 board still has the full playing height. */
+.mj-modes {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 10px 10px;
+  border-top: 1px solid #f1cd812b;
+  background: #03201966;
+}
+.mj-brand { display: none; }
+.mj-modes .mj-switch { min-height: 40px; min-width: 82px; height: auto; }
+.mj-modes [data-act="arcade"] { color: #b2f6dc; border-color: #68c6a980; }
+.mj-cap { font-size: 13px; color: #ffdc8a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mj-clock {
+  flex: none;
+  display: grid;
+  grid-template-columns: 30% 34% 36%;
+  position: relative;
+  align-self: center;
+  width: min(96%, 490px);
+  padding: 7px 0 9px;
+  text-align: center;
+  white-space: nowrap;
+  color: #dfebdc;
+  background: #021e1888;
+  font-size: 13px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.mj-clock span + span { border-left: 1px solid #efcc803f; }
+.mj-clock strong {
+  font: 700 21px/1.2 ui-monospace, Menlo, monospace;
+  color: #ffdc8a;
+  font-variant-numeric: tabular-nums;
+}
+.mj-clock [data-role="time"] { display: inline-block; width: 2ch; text-align: right; color: #abf6da; }
+.mj-clock i { position: absolute; inset: auto 0 0; height: 3px; background: #65e1bc; transform-origin: left; }
+.mj-clock.is-urgent [role="timer"] { background: #982c23; color: #fff; }
+.mj-clock.is-urgent [data-role="time"] { color: #fff; }
+.mj-clock.is-urgent i { background: #ff766d; }
+.mj-menu { width: min(394px, calc(100vw - 22px)); overflow-y: auto; }
+.mj-chapters, .mj-levels { margin: 14px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mj-chapters button {
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  background: transparent;
+  color: #d9e8dc;
+  border: 0;
+  border-bottom: 2px solid #efcc803f;
+  padding: 8px 2px;
+}
+.mj-chapters [aria-pressed=true] { border-color: #ffd584; color: #ffd584; }
+.mj-menu h3 { font: bold 19px/1.25 var(--mj-font-tile); color: #f9de9e; margin: 15px 0 4px; }
+.mj-menu p { margin: 8px 0; }
+.mj-levels { grid-template-columns: repeat(2, 1fr); }
+.mj-levels .mj-choice { display: grid; grid-template-columns: 1fr; padding: 12px 5px; margin: 0; text-align: center; }
+.mj-levels .mj-choice:disabled { color: #c9d9d1; border-color: #b0c2b62e; background: #0002; cursor: default; }
+.mj-levels .mj-choice span { font-size: 14px; }
+.mj-loupe {
+  position: fixed;
+  z-index: 100;
+  width: 94px;
+  height: 116px;
+  filter: drop-shadow(0 5px 8px #00130daa);
+  pointer-events: none;
+  --tile-depth: 4px;
+}
+.mj-loupe .mj-face-front { outline: 2px solid #ffdc8a; }
+[data-kind=dark] .mj-face-front {
+  background: linear-gradient(152deg, #21685c, #083e38 56%, #062720);
+  border-color: #e9c675;
+}
+[data-kind=fixture] .mj-face-front {
+  background: radial-gradient(#31534a, #0d2825);
+  box-shadow: inset 0 0 5px #021411;
+  border-color: #b0915480;
+}
+[data-kind=locked] .mj-face-front {
+  background: linear-gradient(143deg, #8addff, #eefcff 27%, #ecfbff 73%, #82d4ff);
+  border-color: #80e3ff;
+  box-shadow: inset 0 0 0 1px #348ab4, 0 var(--tile-depth) #2883a3;
+}
+[data-kind=locked] .mj-tile-svg + .mj-tile-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.is-stack .mj-face-front { overflow: visible; }
+.mj-depth {
+  position: absolute;
+  bottom: calc(-1 * var(--tile-depth, 4px) - 1px);
+  right: -1px;
+  display: grid;
+  place-content: center;
+  width: clamp(9px, 28%, 19px);
+  height: clamp(9px, 24%, 19px);
+  border-radius: 40% 0 0;
+  background: #552012;
+  outline: 1px solid #ffe38b;
+  color: #ffeb9e;
+  font: bold clamp(10px, calc(var(--tile-depth, 4px) * 3.3), 16px)/1 Arial, sans-serif;
+}
+.is-stack .mj-face-front > .mj-tile-svg:first-child { width: 86%; height: 81%; transform: translate(-3%, -9%); }
+@media (prefers-reduced-motion: no-preference) {
+  .mj-tile.is-revealed .mj-tile-card { animation: mj-reveal .3s ease-out; }
+  @keyframes mj-reveal { from { transform: rotateY(80deg); opacity: .25; } }
+}
+@media (max-width: 480px) {
+  .mj-modes { gap: 5px; padding: 5px 6px 6px; }
+  .mj-modes .mj-switch { flex: 1; min-width: 0; white-space: nowrap; padding-inline: 4px; }
+  .mj-modes .mj-switch :is(svg,span) { display: none; }
+  .mj-clock strong { font-size: 18px; }
+  .mj-cap { font-size: 12px; }
+  .mj-app.is-pending .mj-guide-btn { display: none; }
+}
+@media (max-width: 360px) {
+  .mj-menu { padding-inline: 12px; }
+  .mj-levels .mj-choice small { font-size: 11px; }
+}
+.mj-app.is-side-bar .mj-modes {
+  flex-direction: column;
+  width: 75px;
+  gap: 8px;
+  padding: 5px;
+  border-left: 1px solid #f1cd812b;
+  border-top: 0;
+}
+.mj-app.is-side-bar .mj-modes .mj-switch { min-width: 0; padding: 0; }
+.mj-app.is-side-bar .mj-modes :is(svg, span) { display: none; }
+.mj-app.is-side-bar .mj-clock { padding: 3px 0 5px; }
+.mj-app.is-side-bar .mj-clock strong { font-size: 16px; }
+.mj-app.is-side-bar .mj-table-wrap { padding: 3px; }
+@media (min-width: 1020px) and (min-height: 545px) {
+  .mj-app { flex-direction: row-reverse; justify-content: center; align-items: center; padding: 0 3vw; }
+  .mj-field { height: 100%; max-width: 1050px; }
+  .mj-rail { width: min(96%, 610px); padding-top: 9px; }
+  .mj-toolbar, .mj-modes {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    border: none;
+    border-block: 1px solid #f1cd8130;
+    width: clamp(145px, 14vw, 195px);
+    gap: 15px;
+    padding: 22px 12px;
+    border-radius: 15px;
+    background: linear-gradient(125deg, #04241ca6, #0220197a);
+  }
+  .mj-status-group { flex-direction: column; align-items: center; }
+  .mj-actions-group { display: grid; grid-template-columns: 1fr; gap: 9px; }
+  .mj-actions-group .mj-btn, .mj-modes .mj-switch { min-height: 45px; font-size: 15px; }
+  .mj-brand { display: block; font: 600 24px var(--mj-font-tile); text-align: center; color: #ffe3a5; letter-spacing: .1em; }
+  .mj-brand small { display: block; margin: 5px 0 7px; font: 12px sans-serif; letter-spacing: .3em; color: #cbdfd2; }
+}
+
+.mj-loupe::after {
+  content: "";
+  position: absolute;
+  left: var(--pointer);
+  transform: translateX(-50%);
+  bottom: -9px;
+  border: 8px solid transparent;
+  border-bottom: 0;
+  border-top: 11px solid #ffdc8a;
+}
+.mj-loupe.below::after { bottom: auto; top: -12px; transform: translateX(-50%) rotate(180deg); }
+@media (max-height: 385px) and (min-width: 500px) {
+  .mj-menu { width: min(470px, calc(100vw - 32px)); padding: 10px 20px; }
+  .mj-menu h2 { font-size: 20px; }
+  .mj-menu h3 { font-size: 15px; margin: 7px 0 0; }
+  .mj-menu p { font-size: 12px; margin-block: 4px; line-height: 1.4; }
+  .mj-menu .mj-choice-note { margin-top: 7px; }
+  .mj-chapters, .mj-levels { margin-top: 5px; }
+  .mj-chapters button { padding-block: 5px; }
+  .mj-levels .mj-choice { padding-block: 5px; gap: 1px; }
+}
+
+.mj-loupe .mj-depth { bottom: 0; right: 0; }
+@media (max-width: 480px), (max-height: 500px) {
+  .is-stack .mj-face-front > .mj-tile-svg:first-child { width: 86%; height: 73%; transform: translate(-4%, -15%); }
+}
+@media (max-width: 350px) {
+  .mj-status-group { gap: 4px; }
+  .mj-remain-badge { word-spacing: -2px; }
+  .mj-toolbar .mj-btn { min-height: 39px; }
+}
+
 </style>
-    <style>/* The chapter opens directly on the felt. The body and controls can scroll
+    <style>
+/* The chapter opens directly on the felt. The body and controls can scroll
    together if zoom or the safe area leaves less room than the board needs. */
 .mj-school {
   --seal: #ffdb8b;
@@ -1613,8 +1803,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tea-push .tea-hand, .tea-hand { animation:none; }
 }
+
 </style>
-    <title>小雀茶馆 · 麻将连连看 4.1.1</title>
+    <title>小雀茶馆 · 麻将连连看 4.2.1</title>
     <style>
       /* The first lesson has its own row, never an overlay on the tiles. */
       body {
@@ -1653,7 +1844,8 @@ body {
       <strong></strong><span></span>
     </aside>
     <noscript>请开启 JavaScript 后再玩麻将连连看。同牌可直消或沿空位自动对齐。手推后只能用锁定牌横竖直消。</noscript>
-    <script>// Coordinates always refer to the portrait board, including on a rotated screen.
+    <script>
+// Coordinates always refer to the portrait board, including on a rotated screen.
 (() => {
   'use strict';
 
@@ -1672,9 +1864,98 @@ body {
     return r >= 0 && r < board.length && c >= 0 && c < board[0].length;
   }
 
+  const parsed = new Map();
+  const isObstacle = value => value === '#杯' || value === '#镇';
+
+  // Cache immutable descriptions, never state keyed by a board position.
+  // Malformed cells are blocked, not extra gaps or selectable tiles.
+  function inspectCell(value) {
+    if (typeof value !== 'string' || !value) return null;
+    if (parsed.has(value)) return parsed.get(value);
+    const obstacle = isObstacle(value) ? value.slice(1) : null;
+    const layers = [];
+    if (!obstacle) {
+      const parts = value.split('|');
+      if (parts.length > 2) return null;
+      for (const part of parts) {
+        const prefix = part.slice(0, 2);
+        const state = prefix === '暗:' ? 'dark' : prefix === '锁:' ? 'locked' : 'open';
+        const face = state === 'open' ? part : part.slice(2);
+        if (!face || face[0] === '#' || face.includes(':')) return null;
+        layers.push(Object.freeze({ state, face }));
+      }
+    }
+    const cell = Object.freeze({ obstacle, depth: layers.length, layers: Object.freeze(layers),
+      top: layers[0] || null });
+    if (parsed.size >= 512) parsed.clear();
+    parsed.set(value, cell);
+    return cell;
+  }
+
+  function top(value) {
+    const cell = inspectCell(value);
+    return cell && cell.top;
+  }
+
+  function at(board, pos) {
+    return vector(pos) && board && board[pos[0]] ? top(board[pos[0]][pos[1]]) : null;
+  }
+
+  function playableFace(board, pos) {
+    const layer = at(board, pos);
+    return layer && layer.state === 'open' ? layer.face : null;
+  }
+
+  function shownFace(board, pos) {
+    const layer = at(board, pos);
+    return layer && (layer.state === 'dark' ? '背' : layer.face);
+  }
+
+  function countTiles(board) {
+    if (!rectangular(board)) return 0;
+    let count = 0;
+    for (const row of board) for (const value of row) {
+      const cell = inspectCell(value);
+      if (cell) count += cell.depth;
+    }
+    return count;
+  }
+
   function tile(board, p) {
-    return vector(p) && inside(board, ...p) &&
-      typeof board[p[0]][p[1]] === 'string' && board[p[0]][p[1]].length > 0;
+    return playableFace(board, p) !== null;
+  }
+
+  // Opening the top never changes the lower layer or an unrelated cell.
+  function unlock(board, r, c, unlocked) {
+    if (!inside(board, r, c)) return;
+    const layer = top(board[r][c]);
+    if (!layer || layer.state === 'open') return;
+    board[r][c] = board[r][c].slice(2);
+    unlocked.push({ pos: [r, c], kind: layer.state });
+  }
+
+  function randomSource(seed) {
+    let state = (seed ^ Math.floor(seed / 4294967296)) >>> 0;
+    return size => {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), state | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * size);
+    };
+  }
+
+  function unlockRandom(board, seed) {
+    if (!rectangular(board) || stages.has(board) || !Number.isSafeInteger(seed)) return null;
+    const choices = [];
+    board.forEach((row, r) => row.forEach((value, c) => {
+      const layer = top(value);
+      if (layer && layer.state !== 'open') choices.push([r, c]);
+    }));
+    if (!choices.length) return null;
+    const next = board.map(row => row.slice()), unlocked = [];
+    const [r, c] = choices[randomSource(seed)(choices.length)];
+    unlock(next, r, c, unlocked);
+    return { board: next, unlocked: unlocked[0] };
   }
 
   // The coordinates are inside the table and already on a single axis.
@@ -1696,7 +1977,13 @@ body {
   // The search also passes the held position on its unregistered scratch boards.
   function plan(board, a, b, held) {
     if (held && !same(a, held) && !same(b, held)) return null;
-    if (same(a, b) || board[a[0]][a[1]] !== board[b[0]][b[1]]) return null;
+    const face = playableFace(board, a);
+    if (!face || same(a, b) || face !== playableFace(board, b)) return null;
+    return geometry(board, a, b, held);
+  }
+
+  // The shuffle also needs to know which slots could meet before assigning faces.
+  function geometry(board, a, b, held) {
     if (a[0] === b[0] || a[1] === b[1]) {
       return clear(board, a, b) ?
         { path: [a.slice(), b.slice()], line: [a.slice(), b.slice()], slide: null } : null;
@@ -1750,9 +2037,9 @@ body {
     let aligned = null;
     for (let r = 0; r < board.length; r++) {
       for (let c = 0; c < board[r].length; c++) {
-        const face = board[r][c];
-        if (typeof face !== 'string' || !face) continue;
         const b = [r, c];
+        const face = playableFace(board, b);
+        if (!face) continue;
         if (!groups.has(face)) groups.set(face, []);
         for (const a of groups.get(face)) {
           if (selected && !same(a, selected) && !same(b, selected)) continue;
@@ -1770,15 +2057,15 @@ body {
   function inventory(board) {
     if (!rectangular(board)) return null;
     const counts = new Map();
-    let gaps = 0;
-    for (const row of board) {
-      for (const face of row) {
-        if (face === null) gaps++;
-        else if (typeof face !== 'string' || !face) return null;
-        else counts.set(face, (counts.get(face) || 0) + 1);
-      }
+    let gaps = 0, plain = true;
+    for (const row of board) for (const value of row) {
+      if (value === null) { gaps++; continue; }
+      const cell = inspectCell(value);
+      if (!cell) return null;
+      if (cell.depth !== 1 || cell.top.state !== 'open') plain = false;
+      for (const { face } of cell.layers) counts.set(face, (counts.get(face) || 0) + 1);
     }
-    return { counts, gaps };
+    return { counts, gaps, plain };
   }
 
   // A gap permits a push but does not prove that a whole turn exists.
@@ -1796,7 +2083,7 @@ body {
 
     // On a 1D board pushes cannot change the order of the remaining tiles.
     // Cancelling consecutive equal symbols has a unique reduced word.
-    if (board.length === 1 || board[0].length === 1) {
+    if (info.plain && (board.length === 1 || board[0].length === 1)) {
       const stack = [];
       for (const row of board) for (const face of row) {
         if (face === null) continue;
@@ -1825,44 +2112,115 @@ body {
     return result;
   }
 
-  // Repack exactly the remaining multiset in adjacent pairs along a snake.
-  // A row boundary is crossed vertically, never by wrapping to the other end.
+  // Deal into the original layer slots. Reserve one geometrically legal
+  // pair, minimising the number of seals opened before looking at any face.
   function rearrange(board, seed, pending) {
-    if (pending || stages.has(board)) return null;
+    if (pending || stages.has(board) || !Number.isSafeInteger(seed)) return null;
     const info = inventory(board);
-    if (!info || !info.counts.size || !Number.isSafeInteger(seed)) return null;
-    const deck = [];
-    for (const [face, n] of info.counts) {
-      if (n % 2) return null;
-      for (let i = 0; i < n; i += 2) deck.push(face);
+    if (!info || !info.counts.size) return null;
+    for (const n of info.counts.values()) if (n % 2) return null;
+    const slots = [], deck = [], edges = [];
+    const grid = board.map(row => row.map(() => -1));
+    board.forEach((row, r) => row.forEach((value, c) => {
+      const cell = inspectCell(value);
+      if (!cell || !cell.depth) return;
+      const index = deck.length;
+      for (const [y, x] of [[r - 1, c], [r, c - 1]]) {
+        if (y >= 0 && x >= 0 && grid[y][x] >= 0) edges.push([grid[y][x], index]);
+      }
+      grid[r][c] = index;
+      slots.push({ pos: [r, c], index, cell });
+      for (const layer of cell.layers) deck.push(layer.face);
+    }));
+    const anchors = [];
+    let cost = 3;
+    for (let i = 0; i < slots.length; i++) {
+      const a = slots[i];
+      for (let j = i + 1; j < slots.length; j++) {
+        const b = slots[j];
+        const seals = Number(a.cell.top.state !== 'open') + Number(b.cell.top.state !== 'open');
+        if (seals > cost || !geometry(board, a.pos, b.pos)) continue;
+        if (seals < cost) { anchors.length = 0; cost = seals; }
+        anchors.push([a.index, b.index]);
+      }
     }
-    if (deck.length === 1 && findMatch(board)) return null;
-    for (let i = deck.length - 1; i > 0; i--) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const j = Math.floor(seed / 4294967296 * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
+    if (!anchors.length || (!cost && info.counts.size === 1)) return null;
+
+    const draw = randomSource(seed);
+    const pairs = deck.length / 2;
+    const limit = Math.max(1, Math.floor(pairs / 4));
+    const line = info.plain && (board.length === 1 || board[0].length === 1);
+    const half = [];
+    if (line) for (const [face, count] of info.counts) {
+      for (let i = 0; i < count / 2; i++) half.push(face);
     }
 
-    const cols = board[0].length;
-    const point = i => {
-      const r = Math.floor(i / cols), c = i % cols;
-      return [r, r % 2 ? cols - c - 1 : c];
-    };
-    const next = board.map(row => row.map(() => null));
-    const solution = [];
-    function place(i, face) {
-      const a = point(i * 2), b = point(i * 2 + 1);
-      next[a[0]][a[1]] = next[b[0]][b[1]] = face;
-      solution[i] = { type: 'match', a, b };
+    // Tight boards may miss the cap by chance even after repeated draws.
+    // Exchange a conflicting face with a free slot (including a base) only
+    // when it strictly improves the score, without touching the reserved pair.
+    const neighbours = deck.map(() => []);
+    for (const [i, j] of edges) { neighbours[i].push(j); neighbours[j].push(i); }
+    function spread(cards, a, b, count) {
+      const hits = i => neighbours[i].reduce((sum, j) => sum + Number(cards[i] === cards[j]), 0);
+      for (const [x, y] of edges) {
+        if (count <= limit) break;
+        if (cards[x] !== cards[y]) continue;
+        for (const i of [x, y]) {
+          if (i === a || i === b) continue;
+          const start = draw(cards.length);
+          for (let offset = 0; offset < cards.length; offset++) {
+            const j = (start + offset) % cards.length;
+            if (j === a || j === b || cards[i] === cards[j]) continue;
+            const before = hits(i) + hits(j);
+            [cards[i], cards[j]] = [cards[j], cards[i]];
+            const delta = hits(i) + hits(j) - before;
+            if (delta < 0) { count += delta; break; }
+            [cards[i], cards[j]] = [cards[j], cards[i]];
+          }
+          if (cards[x] !== cards[y]) break;
+        }
+      }
+      return count;
     }
-    deck.forEach((face, i) => place(i, face));
-    if (next.every((row, r) => row.every((value, c) => value === board[r][c]))) {
-      const other = deck.findIndex(face => face !== deck[0]);
-      if (other < 0) return null;
-      place(0, deck[other]);
-      place(other, deck[0]);
+
+    let best = null, fewest = Infinity;
+    for (let attempt = 0; attempt < 48; attempt++) {
+      const [a, b] = anchors[draw(anchors.length)];
+      const cards = (line ? half : deck).slice();
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = draw(i + 1);
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      if (line) {
+        // A single lane cannot cross tiles. Nested pairs clear inside out.
+        cards.push(...cards.slice().reverse());
+      } else if (cards[a] !== cards[b]) {
+        const mate = cards.findIndex((face, i) => face === cards[a] && i !== a);
+        [cards[b], cards[mate]] = [cards[mate], cards[b]];
+      }
+
+      let adjacent = 0;
+      for (const [i, j] of edges) if (cards[i] === cards[j]) adjacent++;
+      if (!line && adjacent > limit) adjacent = spread(cards, a, b, adjacent);
+      if (adjacent >= fewest || (pairs > 1 && adjacent >= pairs)) continue;
+      // If faces can move, a reveal alone must not consume a shuffle.
+      if (info.counts.size > 1 && cards.every((face, i) => face === deck[i])) continue;
+      const next = board.map(row => row.slice());
+      for (const { pos: [r, c], index, cell } of slots) {
+        next[r][c] = cell.layers.map(({ state }, k) => {
+          const open = k === 0 && (index === a || index === b);
+          const prefix = open || state === 'open' ? '' : state === 'dark' ? '暗:' : '锁:';
+          return prefix + cards[index + k];
+        }).join('|');
+      }
+      const first = findMatch(next);
+      if (!first || assess(next).status === 'dead') continue;
+      const route = [];
+      best = { board: next, solution: clears(next, first, route) ? route : null };
+      fewest = adjacent;
+      if (fewest <= limit) break;
     }
-    return { board: next, solution };
+    return best;
   }
 
   function preview(board, from, dir, steps, pending) {
@@ -1880,6 +2238,8 @@ body {
     let [r, c] = from;
     const cells = [];
     while (inside(board, r, c) && board[r][c] !== null) {
+      const layer = top(board[r][c]);
+      if (!layer || layer.state === 'locked' || (!cells.length && layer.state !== 'open')) return null;
       cells.push([r, c]);
       r += dr;
       c += dc;
@@ -1897,7 +2257,7 @@ body {
   // apply(push) is only a geometric preview, never a durable turn. Both
   // clients save and replay only a match or a revalidated complete turn.
   function apply(board, move) {
-    if (move?.type === 'turn') {
+    if ((move && move.type) === 'turn') {
       if (stages.has(board) || !Array.isArray(move.pushes) || !move.pushes.length) return null;
       let pending = null, current = board;
       for (const m of move.pushes) {
@@ -1910,7 +2270,7 @@ body {
       const result = step(current, pending, { type: 'match', a: move.a, b: move.b });
       return result && result.board;
     }
-    if (move?.type !== 'match' && move?.type !== 'push') return null;
+    if ((move && move.type) !== 'match' && (move && move.type) !== 'push') return null;
     const result = step(board, stages.get(board), move);
     return result && result.board;
   }
@@ -1955,7 +2315,16 @@ body {
     if (!action) return null;
     const [a, b] = action.path;
     const next = board.map(row => row.slice());
-    next[a[0]][a[1]] = next[b[0]][b[1]] = null;
+    // Clear both original tops before testing the four neighbours. An
+    // alignment only slides the top, so its base stays at the source.
+    for (const [r, c] of action.path) {
+      const cell = inspectCell(board[r][c]);
+      next[r][c] = cell.depth === 2 ? cell.layers[1].face : null;
+    }
+    action.unlocked = [];
+    for (const [r, c] of action.path) {
+      for (const [dr, dc] of directions) unlock(next, r + dr, c + dc, action.unlocked);
+    }
     const turn = pending ? { type: 'turn', pushes: pending.pushes, a, b } : { type: 'match', a, b };
     return { board: next, pending: null, turn, plan: action };
   }
@@ -1970,35 +2339,43 @@ body {
       board = next.board;
       lock = next.pending;
     }
-    return !lock && board.every(row => row.every(x => x === null));
+    return !lock && countTiles(board) === 0;
   }
 
   // Success is a constructive proof. A failed greedy route proves nothing.
-  function clears(board, move) {
+  function clears(board, move, route) {
     while (move) {
+      if (route) route.push(move);
       board = apply(board, move);
+      if (!board) return false;
       move = findMatch(board);
     }
-    return board.every(row => row.every(x => x === null));
+    return countTiles(board) === 0;
   }
 
   function partner(board, pos) {
-    const face = board[pos[0]][pos[1]];
+    const face = playableFace(board, pos);
+    if (!face) return null;
     for (let r = 0; r < board.length; r++) for (let c = 0; c < board[0].length; c++) {
-      if (board[r][c] !== face) continue;
       const b = [r, c];
+      if (playableFace(board, b) !== face) continue;
       if (plan(board, pos, b, pos)) return { type: 'match', a: pos.slice(), b };
     }
     return null;
   }
 
   // Until the first committed pair, only the dragged tile may initiate
-  // another push. For this reachability question unrelated faces are all
-  // equivalent blockers. The full board is retained for rating puzzle wins.
+  // another push. Distinguish an immovable barrier from a passenger.
+  // No layer can change state before that pair has actually been removed.
   function signature(board, pos) {
-    const face = board[pos[0]][pos[1]];
+    const face = playableFace(board, pos);
     let key = pos[0] + ',' + pos[1] + '/';
-    for (const row of board) for (const v of row) key += v === null ? '.' : v === face ? 'A' : 'X';
+    for (const row of board) for (const v of row) {
+      const layer = top(v);
+      if (v === null) key += '.';
+      else if (!layer || layer.state === 'locked') key += '#';
+      else key += layer.state === 'open' && layer.face === face ? 'A' : 'X';
+    }
     return key;
   }
 
@@ -2011,7 +2388,7 @@ body {
       seen.add(signature(board, locked));
     } else {
       for (let r = 0; r < board.length; r++) for (let c = 0; c < board[0].length; c++) {
-        if (board[r][c] !== null) queue.push({ board, pos: [r, c] });
+        if (playableFace(board, [r, c])) queue.push({ board, pos: [r, c] });
       }
     }
     for (let head = 0; head < queue.length; head++) {
@@ -2064,12 +2441,473 @@ body {
   }
 
   globalThis.MJRules = Object.freeze({
-    version: '4.1.1', storageVersion: '4.0.0',
-    matchPlan, findMatch, path, preview, apply, step, suggest, assess, rearrange
+    version: '5.0.0', storageVersion: '5.0.0',
+    matchPlan, findMatch, path, preview, apply, step, suggest, assess, rearrange,
+    inspectCell, isObstacle, playableFace, shownFace, countTiles, unlockRandom
   });
 })();
+
 </script>
-    <script>(() => {
+    <script>
+(() => {
+  'use strict';
+
+  const rules = globalThis.MJRules;
+  const CHAPTERS = [
+    { id: 1, name: '初入茶馆', short: '初入', levels: [1, 2, 3, 4], desc: '明牌基础与限推入门' },
+    { id: 2, name: '雾隐暗牌', short: '雾隐', levels: [5, 6, 7, 8], desc: '消邻翻牌与顺带推牌' },
+    { id: 3, name: '冰封镇纸', short: '冰封', levels: [9, 10, 11, 12], desc: '破冰解锁与器物绕路' },
+    { id: 4, name: '叠牌雀神', short: '雀神', levels: [13, 14, 15, 16], desc: '双层牌墩与百牌终局' }
+  ];
+  for (const chapter of CHAPTERS) {
+    Object.freeze(chapter.levels);
+    Object.freeze(chapter);
+  }
+  Object.freeze(CHAPTERS);
+
+  // Fixed quantities describe the deal. The actual push cap follows its route.
+  const levels = [null,
+    { title: '初识茶桌', rows: 4, cols: 4, tiles: 16 },
+    { title: '推牌腾位', rows: 6, cols: 6, tiles: 36 },
+    { title: '纵横相连', rows: 8, cols: 6, tiles: 48 },
+    { title: '步步斟酌', rows: 9, cols: 8, tiles: 72, target: 13, slack: 5 },
+
+    { title: '薄雾初开', rows: 8, cols: 6, tiles: 48, dark: 6 },
+    { title: '隔帘听雀', rows: 10, cols: 8, tiles: 80, dark: 12 },
+    { title: '拨雾寻路', rows: 10, cols: 8, tiles: 80, dark: 16, target: 16, slack: 4 },
+    { title: '云开月明', rows: 12, cols: 9, tiles: 108, dark: 24 },
+
+    { title: '杯畔初霜', rows: 8, cols: 6, tiles: 46, fixed: 2, ice: 6 },
+    { title: '绕砚破冰', rows: 10, cols: 8, tiles: 76, fixed: 4, ice: 12 },
+    { title: '雾锁寒窗', rows: 10, cols: 8, tiles: 76, fixed: 4, dark: 8, ice: 10, target: 18, slack: 4 },
+    { title: '冰消雾散', rows: 12, cols: 9, tiles: 104, fixed: 4, dark: 14, ice: 14 },
+
+    { title: '别有洞天', rows: 8, cols: 6, tiles: 72 },
+    { title: '雾里叠影', rows: 10, cols: 8, tiles: 112, dark: 16 },
+    { title: '层冰藏雀', rows: 10, cols: 8, tiles: 120, fixed: 2, ice: 14, target: 41, slack: 4 },
+    { title: '百牌终局', rows: 12, cols: 9, tiles: 136, dark: 16, ice: 16, target: 43, slack: 3 }
+  ];
+  const TOTAL_LEVELS = levels.length - 1;
+  const arcade = [
+    levels[2], { rows: 8, cols: 6, tiles: 48, dark: 4 },
+    { rows: 8, cols: 6, tiles: 52, dark: 4, ice: 3 },
+    { rows: 8, cols: 6, tiles: 54, dark: 6, ice: 4 },
+    { rows: 10, cols: 8, tiles: 88, dark: 8, ice: 6 }
+  ];
+  const suits = Array.from('万筒条', suit => Array.from('一二三四五六七八九', n => n + suit)).reduce((all, list) => all.concat(list), []);
+  const honors = Array.from('东南西北中发白');
+  const pair = (a, b) => ({ type: 'match', a, b });
+
+  // A local 32-bit PRNG makes the board and the witness stable on reload.
+  function generator(seed) {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), state | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffle(list, random) {
+    for (let i = list.length - 1; i > 0; --i) {
+      const j = Math.floor(random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  function tutorial() {
+    return {
+      maxPushes: null,
+      board: [
+        ['八条', '五万', '四条', '四万'],
+        ['三条', '七筒', '二筒', '四万'],
+        ['五万', '二筒', '三条', '四条'],
+        ['七筒', '三万', '八条', '三万']
+      ],
+      solution: [
+        pair([0, 3], [1, 3]),
+        pair([0, 2], [2, 3]),
+        { type: 'push', from: [2, 1], dir: [0, 1], steps: 1 },
+        pair([1, 2], [2, 2]),
+        { type: 'push', from: [0, 0], dir: [0, 1], steps: 2 },
+        pair([0, 2], [3, 2]), pair([3, 1], [3, 3]),
+        pair([1, 1], [3, 0]), pair([1, 0], [2, 3]), pair([0, 3], [2, 0])
+      ]
+    };
+  }
+
+  // Indices in cells refer to the original tiles. Plan with identities first,
+  // assigning faces only after the whole removal order has been determined.
+  function layout(spec, run, reach, random) {
+    const { rows, cols, tiles, fixed = 0 } = spec;
+    const n = rows * cols;
+    // Each layer has its own identity. Only the top travels in cells;
+    // under[id] follows that identity through all pushes until exposed.
+    const cells = Array.from({ length: n }, (_, i) => i);
+    const under = new Int16Array(tiles).fill(-1);
+    const obstacles = new Map();
+    const doubles = tiles - (n - fixed);
+    if (fixed) {
+      const inside = cells.filter(i => i >= cols && i < n - cols && i % cols && i % cols !== cols - 1);
+      shuffle(inside, random).slice(0, fixed).forEach((i, k) => {
+        obstacles.set(i, k % 2 ? '#镇' : '#杯');
+      });
+    }
+    const stacks = new Set(doubles ?
+      shuffle(cells.filter(i => !obstacles.has(i)), random).slice(0, doubles) : []);
+    let id = 0;
+    for (let i = 0; i < n; i++) {
+      if (obstacles.has(i)) cells[i] = -2;
+      else {
+        cells[i] = id++;
+        if (stacks.has(i)) under[cells[i]] = id++;
+      }
+    }
+    const initial = cells.slice();
+    const blocked = new Uint8Array(tiles * tiles);
+    const pairs = [];
+    const solution = [];
+    let adjacent = 0, groupPushes = 0, pushTurns = 0;
+    const point = i => [Math.floor(i / cols), i % cols];
+    const draw = list => list[Math.floor(random() * list.length)];
+
+    // For each gap, the nearest occupied cells in its four directions
+    // are the only possible endpoints of an automatic alignment there.
+    const sides = new Int16Array(n * 2);
+    function links(lock = false, leader = -1) {
+      const direct = [], aligned = [];
+      function edge(i, j, bucket, corner) {
+        if (leader !== -1 && i !== leader && j !== leader) return;
+        const a = cells[i], b = cells[j];
+        if (lock) blocked[a * tiles + b] = blocked[b * tiles + a] = 1;
+        else if (!blocked[a * tiles + b]) {
+          bucket.push(leader !== -1 && corner !== undefined ? [i, j, leader, corner] : [i, j]);
+        }
+      }
+      const above = Array(cols).fill(-1);
+      let left = -1;
+      for (let i = 0; i < n; i++) {
+        const c = i % cols;
+        if (!c) left = -1;
+        if (cells[i] === -2) {
+          left = above[c] = -1;
+        } else if (cells[i] === -1) {
+          sides[2 * i] = left;
+          sides[2 * i + 1] = above[c];
+        } else {
+          if (left !== -1) edge(left, i, direct);
+          if (above[c] !== -1) edge(above[c], i, direct);
+          left = above[c] = i;
+        }
+      }
+      const below = Array(cols).fill(-1);
+      let right = -1;
+      for (let i = n - 1; i >= 0; i--) {
+        const c = i % cols;
+        if (c === cols - 1) right = -1;
+        if (cells[i] !== -1) {
+          right = below[c] = cells[i] === -2 ? -1 : i;
+          continue;
+        }
+        const h = sides[2 * i], v = sides[2 * i + 1];
+        if (h !== -1 && v !== -1) edge(h, v, aligned, i);
+        if (h !== -1 && below[c] !== -1) edge(h, below[c], aligned, i);
+        if (right !== -1 && v !== -1) edge(right, v, aligned, i);
+        if (right !== -1 && below[c] !== -1) edge(right, below[c], aligned, i);
+      }
+      return direct.length ? direct : aligned;
+    }
+
+    function remove([i, j, leader, corner]) {
+      if (j - i === 1 || j - i === cols) adjacent++;
+      pairs.push([cells[i], cells[j]]);
+      // A second manual leg carries the whole stack to the corner.
+      // An automatic alignment, in contrast, exposes its base in place.
+      if (corner !== undefined) {
+        const from = point(leader);
+        const delta = point(corner).map((v, k) => v - from[k]);
+        solution.push({ type: 'push', from, dir: delta.map(Math.sign),
+          steps: Math.abs(delta[0] || delta[1]) });
+        cells[corner] = cells[leader];
+        cells[leader] = -1;
+        if (i === leader) i = corner;
+        else j = corner;
+      }
+      cells[i] = under[cells[i]];
+      cells[j] = under[cells[j]];
+      solution.push(pair(point(i), point(j)));
+    }
+
+    // Enumerate from the front of the group, extending back one tile at
+    // a time. Only the chosen suffix moves. steps may span several gaps.
+    function push() {
+      const moves = [];
+      for (const stride of [1, -1, cols, -cols]) {
+        const canGo = (i, d) => i + d >= 0 && i + d < n && (Math.abs(d) > 1 ||
+          Math.floor(i / cols) === Math.floor((i + d) / cols));
+        for (let i = 0; i < n; i++) {
+          if (cells[i] < 0 || !canGo(i, stride) || cells[i + stride] !== -1) continue;
+          let end = i;
+          for (let step = 1; step <= reach && canGo(end, stride); step++) {
+            end += stride;
+            if (cells[end] !== -1) break;
+            for (let start = i; cells[start] >= 0; start -= stride) {
+              moves.push([start, i, stride, end - i]);
+              if (!canGo(start, -stride)) break;
+            }
+          }
+        }
+      }
+      const before = cells.slice();
+      while (moves.length) {
+        const index = Math.floor(random() * moves.length);
+        const [start, front, stride, delta] = moves[index];
+        moves[index] = moves[moves.length - 1];
+        moves.pop();
+        for (let i = front; ; i -= stride) {
+          cells[i + delta] = cells[i];
+          cells[i] = -1;
+          if (i === start) break;
+        }
+        // The next pair must contain the tile actually dragged.
+        const opened = links(false, start + delta);
+        if (opened.length) {
+          pushTurns++;
+          if (front !== start) groupPushes++;
+          const from = point(start);
+          const dir = point(start + stride).map((v, k) => v - from[k]);
+          solution.push({ type: 'push', from, dir, steps: delta / stride });
+          return opened;
+        }
+        for (let i = 0; i < n; i++) cells[i] = before[i];
+      }
+      return [];
+    }
+
+    const starters = links().filter(([i, j]) => under[cells[i]] === -1 || under[cells[j]] === -1);
+    if (!starters.length) return null;
+    const first = draw(starters);
+    links(true);
+    remove(first);
+    while (pairs.length < tiles / 2) {
+      links(true);
+      let next = push();
+      if (!next.length) return null;
+      const limit = run + Math.floor(random() * 3) - 1;
+      for (let i = 0; (i < limit || pairs.length >= tiles / 2 - 6) && next.length; i++) {
+        remove(draw(next));
+        next = links();
+      }
+    }
+    if (!groupPushes || adjacent > pairs.length * (doubles ? 0.55 : 0.4)) return null;
+    return { pairs, solution, blocked, pushTurns, initial, under, obstacles };
+  }
+
+  // Extra pairs need a second copy of a face. Use a bipartite matching:
+  // four copies are safe only if none of the four cross matches opens a
+  // shortcut at an intended pause. Each face is assigned at most twice.
+  function assignFaces(pairs, blocked, deck, random) {
+    const n = pairs.length * 2;
+    const base = deck.length;
+    const extra = pairs.length - base;
+    const owner = Array(base).fill(-1);
+    const choices = [];
+    for (let i = 0; i < extra; i++) {
+      const possible = [];
+      for (let j = 0; j < base; j++) {
+        if (pairs[base + i].every(a => pairs[j].every(b => !blocked[a * n + b]))) {
+          possible.push(j);
+        }
+      }
+      choices.push(shuffle(possible, random));
+    }
+    function assign(i, seen) {
+      for (const j of choices[i]) {
+        if (seen[j]) continue;
+        seen[j] = true;
+        if (owner[j] === -1 || assign(owner[j], seen)) {
+          owner[j] = i;
+          return true;
+        }
+      }
+      return false;
+    }
+    for (let i = 0; i < extra; i++) if (!assign(i, [])) return null;
+    const faces = deck.slice();
+    for (let j = 0; j < base; j++) if (owner[j] !== -1) faces[base + owner[j]] = deck[j];
+    return faces;
+  }
+
+  // Follow the original tops until they first border a removal. A passenger
+  // can start dark, but cannot start frozen. A leader must already be open.
+  function addSeals(board, solution, spec, random) {
+    const { dark = 0, ice = 0 } = spec;
+    if (!dark && !ice) return true;
+    const tracked = board.map((row, r) => row.map((value, c) =>
+      rules.isObstacle(value) ? null : { r, c, carried: false }));
+    const candidates = [];
+    let state = { board, pending: null };
+    for (const move of solution) {
+      state = rules.step(state.board, state.pending, move);
+      if (!state) return false;
+      if (move.type === 'push') {
+        const { cells, dir, steps } = state.plan;
+        for (let i = cells.length - 1; i >= 0; i--) {
+          const [r, c] = cells[i];
+          const tile = i === 0 ? null : tracked[r][c];
+          if (tile) tile.carried = true;
+          tracked[r + dir[0] * steps][c + dir[1] * steps] = tile;
+          tracked[r][c] = null;
+        }
+        continue;
+      }
+      for (const [r, c] of state.plan.path) tracked[r][c] = null;
+      for (const [r, c] of state.plan.path) {
+        for (const [y, x] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+          if (!tracked[y] || !tracked[y][x]) continue;
+          candidates.push(tracked[y][x]);
+          tracked[y][x] = null;
+        }
+      }
+    }
+    shuffle(candidates, random);
+    const fixed = candidates.filter(tile => !tile.carried);
+    if (fixed.length < ice || candidates.length < dark + ice) return false;
+    for (const { r, c } of fixed.slice(0, ice)) board[r][c] = '锁:' + board[r][c];
+    const movable = candidates.filter(tile => tile.carried).concat(fixed.slice(ice));
+    for (const { r, c } of movable.slice(0, dark)) board[r][c] = '暗:' + board[r][c];
+    return true;
+  }
+
+  // Keep the original first three deals, including their seeded v4 replays.
+  // The other tables scale group pushes with the number of layers in play.
+  function settings(spec) {
+    if (spec.tiles === 36) return [3, 3, 4, 5];
+    if (spec.tiles === 48) return [2, 4, 7, 9];
+    const run = spec.tiles > 96 ? 2 : 3;
+    return [run, Math.min(spec.cols - 1, 6), Math.floor(spec.tiles / 9), Math.ceil(spec.tiles / 4)];
+  }
+
+  function deal(spec, shapeSeed, random) {
+    const [run, reach, low, high] = settings(spec);
+    const shape = layout(spec, run, reach, generator(shapeSeed));
+    if (!shape || shape.pushTurns < low || shape.pushTurns > high) return null;
+    const { pairs, solution, blocked, initial, under, obstacles } = shape;
+    // Limit levels sample routes with the same number of actual drags.
+    // This keeps the chapter preview accurate across different seeds.
+    if (spec.target && solution.filter(m => m.type === 'push').length !== spec.target) return null;
+    const pool = spec.tiles > 108 ? suits.concat(honors) : suits.slice();
+    const deck = shuffle(pool, random).slice(0, pairs.length);
+    const faces = assignFaces(pairs, blocked, deck, random);
+    if (!faces) return null;
+    const labels = Array(spec.tiles);
+    pairs.forEach(([a, b], i) => { labels[a] = labels[b] = faces[i]; });
+    const board = Array.from({ length: spec.rows }, (_, r) => Array.from({ length: spec.cols }, (_, c) => {
+      const i = r * spec.cols + c, id = initial[i];
+      if (obstacles.has(i)) return obstacles.get(i);
+      return under[id] === -1 ? labels[id] : labels[id] + '|' + labels[under[id]];
+    }));
+    if (!addSeals(board, solution, spec, random) || !rules.findMatch(board)) return null;
+
+    // A geometric plan is only a candidate. Revalidate every move of the
+    // decorated deal with the very same locks and releases as the controller.
+    let state = { board, pending: null }, pushes = 0;
+    for (const move of solution) {
+      if (move.type === 'push') pushes++;
+      state = rules.step(state.board, state.pending, move);
+      if (!state) return null;
+    }
+    if (state.pending || rules.countTiles(state.board)) return null;
+    return { board, solution, maxPushes: spec.slack ? pushes + spec.slack : null };
+  }
+
+  // Known solvable geometry seeds bound generation time on phones.
+  // Faces and seals are still assigned from the player's own seed.
+  const layouts = [
+    null, null,
+    [
+      7, 10, 16, 24, 25, 29, 34, 35, 38, 39, 41, 42,
+      45, 47, 49, 52, 55, 66, 75, 89, 90, 94, 104, 109,
+      112, 133, 136, 137, 138, 141, 148, 150, 151, 155, 158, 164,
+      168, 173, 198, 199, 201, 202, 203, 207, 223, 226, 232, 237
+    ],
+    [
+      9, 29, 30, 43, 55, 72, 99, 103, 109, 110, 113, 129,
+      132, 142, 144, 145, 151, 156, 158, 180, 187, 202, 212, 253,
+      254, 259, 261, 267, 326, 331, 339, 391, 408, 409, 420, 454,
+      455, 462, 469, 478, 479, 487, 507, 511, 533, 539, 540, 557
+    ],
+    [97, 189, 265, 287, 296, 457, 534, 570, 751, 928, 961, 990, 1196, 1224, 1243, 1277],
+    [9, 29, 30, 43, 55, 72, 99, 103, 109, 110, 113, 129, 132, 142, 144, 145],
+    [10, 42, 45, 52, 53, 55, 69, 70, 73, 89, 95, 96, 98, 115, 116, 117],
+    [45, 193, 202, 205, 313, 436, 524, 548, 612, 627, 665, 792, 923, 944, 973, 1045],
+    [34, 65, 108, 124, 201, 326, 333, 359, 432, 452, 480, 483],
+    [2, 5, 6, 20, 24, 30, 34, 38, 39, 41, 42, 47, 49, 52, 53, 54],
+    [3, 10, 13, 20, 23, 24, 29, 34, 41, 42, 43, 45, 48, 50, 52, 56],
+    [20, 29, 45, 57, 82, 83, 85, 94, 142, 181, 219, 267, 268, 269, 277, 319],
+    [1, 3, 7, 11, 21, 24, 54, 57, 60, 66, 67, 70, 71, 72, 82, 84],
+    [2, 3, 7, 12, 18, 23, 24, 29, 30, 34, 35, 36, 44, 48, 50, 52],
+    [2, 9, 10, 20, 47, 50, 78, 83, 93, 97, 119, 125, 154, 156, 168, 175],
+    [6, 92, 100, 101, 111, 187, 198, 267, 317, 353, 367, 512, 526, 545, 551, 645],
+    [340, 612, 684, 766, 793, 973, 1009, 1086, 1091, 1538, 1795, 1828, 1888, 1889, 1941, 1953]
+  ];
+  const arcadeLayouts = [layouts[2], layouts[5],
+    [7, 9, 12, 15, 16, 19, 20, 32, 37, 39, 42, 44, 45, 46, 49, 54],
+    [0, 2, 4, 6, 20, 24, 28, 29, 35, 37, 38, 40, 43, 50, 53, 55],
+    [5, 17, 18, 27, 32, 41, 57, 59, 70, 74, 94, 122, 124, 138, 141, 143]
+  ];
+
+  function generate(spec, pool, seed) {
+    const random = generator(seed);
+    for (let i = 0; i < 3; i++) {
+      const result = deal(spec, Math.floor(random() * 4294967296), random);
+      if (result) return result;
+    }
+    const start = Math.floor(random() * pool.length);
+    for (let i = 0; i < pool.length; i++) {
+      const result = deal(spec, pool[(start + i) % pool.length], random);
+      if (result) return result;
+    }
+    throw new Error('没有通过复盘的牌局');
+  }
+
+  function specFor(level) {
+    if (!Number.isInteger(level) || level < 1 || level > TOTAL_LEVELS) throw new RangeError('关卡须为 1 至 16');
+    return levels[level];
+  }
+
+  function meta(level) {
+    const { title, rows, cols, tiles, target, slack } = specFor(level);
+    const group = CHAPTERS[Math.floor((level - 1) / 4)];
+    return { level, chapter: group.id, chapterName: group.name, shortName: group.short,
+      title, rows, cols, tiles, maxPushesHint: slack ? target + slack : null };
+  }
+
+  function create(level, seed = 0) {
+    const spec = specFor(level);
+    if (!Number.isInteger(seed)) throw new TypeError('种子须为整数');
+    return level === 1 ? tutorial() : generate(spec, layouts[level], seed);
+  }
+
+  function createArcade(wave, seed = 0) {
+    if (!Number.isSafeInteger(wave) || wave < 1) throw new RangeError('桌数须为正整数');
+    if (!Number.isInteger(seed)) throw new TypeError('种子须为整数');
+    const i = Math.min(wave, arcade.length) - 1;
+    const data = generate(arcade[i], arcadeLayouts[i], seed ^ Math.imul(wave - 1, 0x9e3779b1));
+    data.wave = wave;
+    return data;
+  }
+
+  globalThis.MJLevels = Object.freeze({ TOTAL_LEVELS, CHAPTERS, meta, create, createArcade });
+})();
+
+</script>
+    <script>
+// Read-only v4 replay. Old level 4–6 geometry and saved ['r', seed] moves
+// must retain the original identities. A new shuffle always uses MJRules.
+(() => {
   'use strict';
 
   const sizes = [null, [4, 4], [6, 6], [8, 6], [10, 8], [12, 9], [17, 8]];
@@ -2368,10 +3206,98 @@ body {
     return deal(level, pool[Math.floor(random() * pool.length)], random);
   }
 
-  globalThis.MJLevels = Object.freeze({ create });
+  function rearrange(board, seed, pending) {
+    if (pending) return null;
+    const info = { counts: new Map() };
+    for (const row of board) for (const value of row) {
+      if (value === null) continue;
+      const cell = MJRules.inspectCell(value);
+      if (!cell || cell.depth !== 1 || cell.top.state !== 'open') return null;
+      info.counts.set(value, (info.counts.get(value) || 0) + 1);
+    }
+    if (!info || !info.counts.size || !Number.isSafeInteger(seed)) return null;
+    const deck = [];
+    for (const [face, n] of info.counts) {
+      if (n % 2) return null;
+      for (let i = 0; i < n; i += 2) deck.push(face);
+    }
+    if (deck.length === 1 && MJRules.findMatch(board)) return null;
+    for (let i = deck.length - 1; i > 0; i--) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const j = Math.floor(seed / 4294967296 * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+
+    const cols = board[0].length;
+    const point = i => {
+      const r = Math.floor(i / cols), c = i % cols;
+      return [r, r % 2 ? cols - c - 1 : c];
+    };
+    const next = board.map(row => row.map(() => null));
+    const solution = [];
+    function place(i, face) {
+      const a = point(i * 2), b = point(i * 2 + 1);
+      next[a[0]][a[1]] = next[b[0]][b[1]] = face;
+      solution[i] = { type: 'match', a, b };
+    }
+    deck.forEach((face, i) => place(i, face));
+    if (next.every((row, r) => row.every((value, c) => value === board[r][c]))) {
+      const other = deck.findIndex(face => face !== deck[0]);
+      if (other < 0) return null;
+      place(0, deck[other]);
+      place(other, deck[0]);
+    }
+    return { board: next, solution };
+  }
+
+  globalThis.MJLegacy = Object.freeze({ create, rearrange });
 })();
+
 </script>
-    <script>// 一推清台 v4.1.1 · deterministic data for browser and mini-game clients.
+    <script>
+// Foreground time advances on input as well as repaint. A delayed frame
+// cannot extend the combo window or allow a late release after the deadline.
+(() => {
+  'use strict';
+  function create() {
+    return { wave: 1, score: 0, combo: 0, maxCombo: 0, remaining: 45000,
+      elapsed: 0, last: null, anchor: null };
+  }
+
+  function advance(clock, time) {
+    if (clock.anchor === null || time <= clock.anchor || !clock.remaining) return;
+    const delta = Math.min(time - clock.anchor, clock.remaining);
+    clock.elapsed += delta;
+    clock.remaining -= delta;
+    clock.anchor = time;
+  }
+
+  function reward(clock, cleared) {
+    if (!clock.remaining) return false;
+    clock.combo = clock.last !== null && clock.elapsed - clock.last <= 3800 ? clock.combo + 1 : 1;
+    clock.last = clock.elapsed;
+    clock.maxCombo = Math.max(clock.maxCombo, clock.combo);
+    clock.score += 100 * clock.combo;
+    clock.remaining = Math.min(60000, clock.remaining + 2400 + Math.min(clock.combo, 8) * 350);
+    if (cleared) {
+      clock.wave++;
+      clock.remaining = Math.min(60000, clock.remaining + 10000);
+    }
+    return clock.combo % 5 === 0;
+  }
+
+  function undo(clock, previous) {
+    const { elapsed, anchor } = clock;
+    Object.assign(clock, previous, { elapsed, anchor,
+      remaining: Math.max(0, previous.remaining - (elapsed - previous.elapsed)) });
+  }
+
+  globalThis.MJArcade = Object.freeze({ create, advance, reward, undo });
+})();
+
+</script>
+    <script>
+// 一推清台 v4.1.1 · deterministic data for browser and mini-game clients.
 // No DOM, engine, network or platform-specific storage required.
 (() => {
   'use strict';
@@ -2512,13 +3438,17 @@ body {
     version: '4.1.1', templateCount: puzzles.length, create, dealId, dailySeed, nextSeed, openingSeeds
   });
 })();
+
 </script>
-    <script>/* 麻将连连看 — 原创牌桌视图、34张麻将SVG美术、统一交互与动效 */
+    <script>
+/* 麻将连连看 — 原创牌桌视图、34张麻将SVG美术、统一交互与动效 */
 (() => {
   'use strict';
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const TOTAL_LEVELS = 6;
+  const rules = globalThis.MJRules;
+  const levels = globalThis.MJLevels;
+  const TOTAL_LEVELS = levels.TOTAL_LEVELS;
 
   const COLORS = {
     red: '#c8232c',
@@ -3090,7 +4020,44 @@ body {
     const pushesEl = scoreEl.querySelector('[data-role="pushes"]');
     const bestEl = scoreEl.querySelector('[data-role="best"]');
     tableWrapEl.append(scoreEl, tableFrameEl);
-    fieldEl.append(railEl, tableWrapEl);
+    const modes = document.createElement('nav');
+    modes.className = 'mj-modes';
+    modes.setAttribute('aria-label', '选择玩法与打乱牌面');
+    modes.innerHTML = `
+      <div class="mj-brand">小雀茶馆<small>麻将连连看</small></div>
+      <button class="mj-switch" data-act="chapters" aria-haspopup="dialog">选关</button>
+      <button class="mj-switch" data-act="arcade" aria-haspopup="dialog">限时连消</button>
+      <button class="mj-switch" data-act="shuffle" aria-haspopup="dialog">打乱</button>`;
+    const chapterBtn = modes.querySelector('[data-act="chapters"]');
+    const arcadeBtn = modes.querySelector('[data-act="arcade"]');
+    const mixBtn = modes.querySelector('[data-act="shuffle"]');
+    modes.insertBefore(openBtn, arcadeBtn);
+    modes.append(backBtn, shuffleBtn);
+    const cap = document.createElement('strong');
+    cap.className = 'mj-cap';
+    railEl.append(cap);
+    const hud = document.createElement('section');
+    hud.className = 'mj-clock';
+    hud.setAttribute('aria-label', '限时连消');
+    hud.innerHTML = `<span role="timer"><strong data-role="time"></strong> 秒</span>
+      <span>连击 ×<strong data-role="combo"></strong></span>
+      <span><strong data-role="score"></strong> 分</span><i></i>`;
+    const seconds = hud.querySelector('[data-role="time"]');
+    const combo = hud.querySelector('[data-role="combo"]');
+    const score = hud.querySelector('[data-role="score"]');
+    const bar = hud.querySelector('i');
+    function clock(data) {
+      const time = String(Math.ceil(data.remaining / 1000));
+      if (seconds.textContent !== time) {
+        seconds.textContent = time;
+        if (time === '5') srLiveEl.textContent = '最后五秒';
+      }
+      if (combo.textContent !== String(data.combo)) combo.textContent = data.combo;
+      if (score.textContent !== String(data.score)) score.textContent = data.score;
+      hud.classList.toggle('is-urgent', data.remaining <= 5000);
+      bar.style.transform = 'scaleX(' + data.remaining / 60000 + ')';
+    }
+    fieldEl.append(railEl, hud, tableWrapEl);
 
     const srLiveEl = document.createElement('div');
     srLiveEl.className = 'mj-sr-only';
@@ -3185,7 +4152,72 @@ body {
     }
     chooser.addEventListener('cancel', e => { e.preventDefault(); closeChooser(); });
 
-    appEl.append(toolbarEl, fieldEl, srLiveEl, winOverlayEl, chooser, dead);
+    const menu = document.createElement('dialog');
+    menu.className = 'mj-chooser mj-menu';
+    menu.setAttribute('aria-labelledby', 'mj-menu-title');
+    const chapterHelp = [
+      '未手推可自动对齐一次。手推每次计一推，必须用发起牌横竖直消，取消复位不计推。',
+      '消除上下左右的邻牌，金羽暗牌就会翻开。暗牌能被带动，不能主动推。',
+      '消除上下左右的邻牌破冰。冰封牌、茶杯和镇纸均挡路，器物不用消。',
+      '角标 2 表示双层，只消上面一张。长按可放大牌面，双指可缩放。'
+    ];
+    function openMenu(title, body) {
+      if (isAnimating || menu.open || dead.open || chooser.open) return;
+      cancelDrag(false);
+      menu.innerHTML = '<button class="mj-dismiss" data-menu="close" aria-label="关闭">×</button>' +
+        '<h2 id="mj-menu-title">' + title + '</h2>' + body;
+      openDialog(menu);
+    }
+    function closeMenu() {
+      if (!menu.open) return;
+      menu.close();
+      act.setPaused(false);
+    }
+    function chapterPage(id) {
+      const group = levels.CHAPTERS[id - 1];
+      for (const button of menu.querySelectorAll('[data-chapter]')) {
+        button.setAttribute('aria-pressed', Number(button.dataset.chapter) === id);
+      }
+      menu.querySelector('.mj-chapter-page').innerHTML = '<h3>' + group.name + '</h3><p>' +
+        chapterHelp[id - 1] + '</p><div class="mj-levels">' + group.levels.map(n => {
+          const info = levels.meta(n);
+          const status = n > currentState.unlocked ? '未解锁' : currentState.cleared.includes(n) ? '已过关' :
+            n === currentState.level && currentState.mode === 'classic' ? '当前' : '已解锁';
+          return `<button class="mj-choice" data-level="${n}" ${n > currentState.unlocked ? 'disabled' : ''}>
+            <span>${n} · ${info.title}</span><small>${info.tiles} 张${info.maxPushesHint ? ' · 限推' : ''} · ${status}</small>
+          </button>`;
+        }).join('') + '</div>';
+    }
+    chapterBtn.addEventListener('click', () => {
+      openMenu('四章十六关', '<div class="mj-chapters">' + levels.CHAPTERS.map(g =>
+        `<button data-chapter="${g.id}">${g.short}</button>`).join('') +
+        '</div><div class="mj-chapter-page"></div><div class="mj-choice-note">选关将开新桌，替换当前经典牌局</div>');
+      chapterPage(levels.meta(currentState.level).chapter);
+    });
+    arcadeBtn.addEventListener('click', () => {
+      const running = !!currentState.clock;
+      openMenu(running ? '已暂停' : '限时连消', `
+        <p>从 45 秒开始，每消一对加时，最多 60 秒。3.8 秒内再消可续连，每逢五连随机翻开一张暗牌或破冰。清桌再加 10 秒，自动换桌。</p>
+        <div class="mj-choice-note">最高 ${currentState.highScore} 分 · 最佳 ${currentState.bestCombo} 连</div>
+        <button class="mj-choice" data-menu="${running ? 'close' : 'startArcade'}">
+          <span>${running ? '继续连消' : '开始连消'}</span><small>${running ? '从暂停处继续' : '经典和一推牌局会保留'}</small><b>›</b></button>`);
+    });
+    mixBtn.addEventListener('click', () => {
+      openMenu('原地打乱', `<p>保留空位、器物、层数和剩余推数。必要时会翻开暗牌或破冰，保证眼下有牌可消。可撤销本次打乱。</p>
+        <button class="mj-choice" data-menu="rearrange"><span>打乱牌面</span><b>›</b></button>`);
+    });
+    menu.addEventListener('cancel', e => { e.preventDefault(); closeMenu(); });
+    menu.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button || button.disabled) return;
+      const { chapter, level, menu: action } = button.dataset;
+      if (chapter) return chapterPage(Number(chapter));
+      closeMenu();
+      if (level) act.selectLevel(Number(level));
+      else if (action !== 'close') act[action]?.();
+    });
+
+    appEl.append(toolbarEl, fieldEl, modes, srLiveEl, winOverlayEl, chooser, menu, dead);
     root.appendChild(appEl);
 
     // DOM 引用
@@ -3416,13 +4448,41 @@ body {
       gridBgEl.appendChild(frag);
     }
 
-    function createTileElement(label, r, c, facedown) {
+    // Only the visible top reaches markup, accessibility names or the loupe.
+    // The gold feather is also used by the magnifier via the same DOM clone.
+    const ornament = path => '<svg aria-hidden="true" class="mj-tile-svg" viewBox="0 0 64 80" fill="none" stroke="#ffe09b" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.2">' + path + '</svg>';
+    const feather = ornament(`
+      <rect x="4" y="4" width="56" height="72" rx="8" stroke-width="1" opacity=".6"/>
+      <path fill="#c49442" d="M19 57Q8 41 20 26T52 11L48 29L39 35L47 34Q38 54 19 57Z"/>
+      <path d="M14 66Q25 42 45 20M23 49L22 36M30 39L40 37M18 13V21M14 17H22M45 58V66M41 62H49"/>
+    `);
+    const fixtures = {
+      杯: ornament(`<path d="M22 27q-9-6 1-13m10 12q9-7 0-15M9 59q22 12 46 0"/>
+        <path fill="#3a967d" d="M10 33h42q-1 25-21 25T10 33Z"/>
+        <ellipse cx="31" cy="33" rx="21" ry="6" fill="#ab6d38"/><path d="M52 36q13-3 5 8l-8 3"/>`),
+      镇: ornament(`<path fill="#0f1e26" d="M7 35l32-18 18 12v19L24 66 7 55Z"/>
+        <path fill="#506064" d="m7 35 32-18 18 12-33 18Z"/><path d="M24 47v19m7-16 19-11M19 35l19-11"/>`)
+    };
+    const frost = ornament(`<path stroke="#138fc5" stroke-width="4" d="M3 24V4h20M41 76h20V56"/>
+      <path fill="#a8edff" stroke="#fff" d="M1 1h23L12 8 8 23ZM63 79H39l14-7 5-16Z"/>`);
+
+    function createTileElement(raw, r, c, facedown) {
+      const cell = rules.inspectCell(raw);
+      const kind = cell.obstacle ? 'fixture' : cell.top.state;
+      const label = cell.obstacle ? (cell.obstacle === '杯' ? '茶杯' : '镇纸') :
+        kind === 'dark' ? '金羽暗牌' : cell.top.face;
+      const graphic = cell.obstacle ? fixtures[cell.obstacle] : kind === 'dark' ? feather :
+        getTileSvgMarkup(label) + (kind === 'locked' ? frost : '');
+      const depth = cell.depth === 2 ? '<b class="mj-depth" aria-hidden="true">2</b>' : '';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = facedown ? 'mj-tile is-facedown' : 'mj-tile';
       btn.dataset.r = String(r);
       btn.dataset.c = String(c);
       btn.dataset.tile = label;
+      btn.dataset.kind = kind;
+      btn.classList.toggle('is-stack', cell.depth === 2);
+      if (kind !== 'open') btn.setAttribute('aria-disabled', 'true');
       btn.setAttribute('role', 'gridcell');
       btn.tabIndex = -1;
       btn.setAttribute('aria-selected', 'false');
@@ -3434,7 +4494,7 @@ body {
 
       btn.innerHTML =
         `<span class="mj-tile-card">` +
-        `  <span class="mj-face mj-face-front">${getTileSvgMarkup(label)}</span>` +
+        `  <span class="mj-face mj-face-front">${graphic}${depth}</span>` +
         `  <span class="mj-face mj-face-back">${BACK_SVG_MARKUP}</span>` +
         `</span>`;
 
@@ -3449,8 +4509,7 @@ body {
     function isPartner(state, pos) {
       const held = state.pending?.pos;
       return Boolean(held && !isHeld(pos, state) &&
-        state.board[held[0]][held[1]] === state.board[pos[0]][pos[1]] &&
-        globalThis.MJRules.matchPlan(state.board, held, pos));
+        rules.matchPlan(state.board, held, pos));
     }
 
     function syncPending(state) {
@@ -3461,9 +4520,9 @@ body {
         delete cancelBtn.dataset.pushes;
         return;
       }
-      const name = state.board[held[0]][held[1]];
+      const name = rules.playableFace(state.board, held);
       const ready = state.board.some((row,r) => row.some((face,c) =>
-        face === name && isPartner(state, [r,c])));
+        face && isPartner(state, [r,c])));
       ruleTip.textContent = '锁定' + name + ' · ' + (ready ? '点青框同牌完成' : '继续推到横竖直连');
       cancelBtn.dataset.pushes = String(state.pending.steps);
       cancelBtn.title = '取消这轮 ' + state.pending.steps + ' 次推牌，恢复原位';
@@ -3479,7 +4538,7 @@ body {
     }
 
     function onEscape(e) {
-      if (e.key !== 'Escape' || root.inert || e.defaultPrevented || chooser.open || dead.open || !currentState?.pending) return;
+      if (e.key !== 'Escape' || root.inert || e.defaultPrevented || menu.open || chooser.open || dead.open || !currentState?.pending) return;
       e.preventDefault();
       cancelHeld();
     }
@@ -3495,7 +4554,9 @@ body {
         el.classList.toggle('is-partner', partner);
         el.classList.toggle('is-selected', isSelected);
         el.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-        const label = el.dataset.tile || '';
+        const label = el.dataset.tile + ({ dark: '，消邻牌翻开', locked: '，冰封，消邻牌破冰',
+          fixture: '，固定器物', open: '' }[el.dataset.kind]) +
+          (el.classList.contains('is-stack') ? '，双层' : '');
         const [vr,vc] = toVisualPos(r,c);
         el.setAttribute('aria-rowindex', vr + 1);
         el.setAttribute('aria-colindex', vc + 1);
@@ -3574,8 +4635,17 @@ body {
       const puzzle = isPuzzle(state);
       appEl.dataset.mode = state.mode || 'classic';
       scoreEl.hidden = !puzzle;
-      openBtn.hidden = puzzle || !hasChallenge;
-      backBtn.hidden = shuffleBtn.hidden = !puzzle;
+      const timed = !!state.clock;
+      hud.hidden = !timed;
+      if (timed) clock(state.clock);
+      openBtn.hidden = puzzle || timed || !hasChallenge;
+      shuffleBtn.hidden = !puzzle;
+      backBtn.hidden = !puzzle && !timed;
+      chapterBtn.hidden = timed || puzzle;
+      arcadeBtn.hidden = mixBtn.hidden = puzzle;
+      arcadeBtn.textContent = timed ? '暂停' : '限时连消';
+      cap.hidden = !state.maxPushes;
+      if (!cap.hidden) cap.textContent = '余 ' + (state.maxPushes - state.pushes - (state.pending?.steps || 0)) + ' 推';
       if (puzzle) {
         const seed = String(state.challengeSeed);
         scoreEl.dataset.seed = seed;
@@ -3591,16 +4661,20 @@ body {
           state.pushes === 1 ? '点同牌，自动对齐' : '先点消，再推一次';
       } else {
         delete scoreEl.dataset.seed;
-        ruleTip.textContent = '点同牌可对齐 · 手推后须直连';
+        const meta = levels.meta(state.level);
+        ruleTip.textContent = timed ? '3.8 秒内续连 · 每五连翻牌或破冰' :
+          state.legacy ? '旧版续局 · 可在选关开启新桌' :
+          state.level === 1 ? '点同牌可对齐 · 手推后须直连' :
+          meta.title + ' · ' + ['手推后须直连', '消邻牌翻暗牌', '消邻牌破冰', '双层先消上牌'][meta.chapter - 1];
       }
-      if (state.assisted) ruleTip.textContent = '已重排 · 本局不计最佳';
+      if (puzzle && state.assisted) ruleTip.textContent = '已重排 · 本局不计最佳';
       syncPending(state);
     }
 
     function updateChrome(state) {
       const level = state.level || 1;
-      const remaining = countTiles(state.board || []);
-      levelBadgeEl.textContent = isPuzzle(state)
+      const remaining = rules.countTiles(state.board);
+      levelBadgeEl.textContent = state.clock ? '第 ' + state.clock.wave + ' 桌' : isPuzzle(state)
         ? (state.mode === 'daily' ? '每日一题' : '随机挑战') : `第 ${level} 关`;
       remainBadgeEl.innerHTML = `余 <strong>${remaining}</strong> 张`;
 
@@ -3613,6 +4687,8 @@ body {
       btnRestart.setAttribute('aria-label', isPuzzle(state) ? '重试原题' : '重新开始本关');
       openBtn.disabled = backBtn.disabled = shuffleBtn.disabled = isAnimating || Boolean(state.won);
 
+      chapterBtn.disabled = arcadeBtn.disabled = isAnimating || Boolean(state.won);
+      mixBtn.disabled = chapterBtn.disabled || !!state.pending;
       setAudioButton(btnMusic, '音乐', state.music !== false, ICONS.musicOn, ICONS.musicOff);
       setAudioButton(btnSound, '音效', state.sound !== false, ICONS.soundOn, ICONS.soundOff);
     }
@@ -3662,7 +4738,7 @@ body {
       const wasVisible = winOverlayEl.classList.contains('is-visible');
       winOverlayEl.classList.toggle('is-visible', show);
       winOverlayEl.inert = !show;
-      toolbarEl.inert = fieldEl.inert = show;
+      toolbarEl.inert = fieldEl.inert = modes.inert = show;
       if (!show && wasVisible && winOverlayEl.contains(document.activeElement)) {
         document.activeElement.blur();
       }
@@ -3679,16 +4755,22 @@ body {
       recordEl.hidden = !puzzle || !state.newBest || state.assisted;
       winBtnMore.textContent = puzzle ? '返回经典' : '一推清台';
       winBtnRestart.textContent = puzzle ? '重试原题' : '重玩本关';
-      if (puzzle) {
+      winBtnRestart.hidden = !!state.clock;
+      if (state.clock) {
+        winTitleEl.textContent = '本局 ' + state.clock.score + ' 分';
+        winDescEl.textContent = '最高 ' + state.highScore + ' 分 · 本局最多 ' + state.clock.maxCombo + ' 连';
+        winBtnNext.textContent = '再来一局';
+        winBtnMore.textContent = '返回经典';
+      } else if (puzzle) {
         winTitleEl.textContent = state.pushes === 1 ? '一推清台' : `${state.pushes} 推清台`;
         winDescEl.textContent = `本局 ${state.pushes} 推　·　本题最好 ${state.bestPushes ?? state.pushes} 推`;
         winBtnNext.textContent = '换一桌';
       } else {
-        winTitleEl.textContent = isFinal ? '六关全通' : `第 ${level} 关已清空`;
+        winTitleEl.textContent = isFinal ? '十六关全通' : `第 ${level} 关已清空`;
         winDescEl.textContent = isFinal ? '末关136张，全部消完！' : `准备好挑战第 ${level + 1} 关了吗？`;
         winBtnNext.textContent = isFinal ? '从头再玩' : '进入下一关';
       }
-      if (state.assisted) {
+      if (state.assisted && puzzle) {
         winTitleEl.textContent = puzzle ? '已清台' : winTitleEl.textContent;
         winDescEl.textContent = '使用了本地重排，本局不计最佳';
       }
@@ -3962,6 +5044,22 @@ body {
       });
       layer.append(...trails, ...cards, ...chips);
       ghostLayerEl.appendChild(layer);
+      const reveal = new Map();
+      for (const p of path.concat((event.unlocked || []).map(item => item.pos))) reveal.set(posKey(...p), p);
+      for (const [key, [r,c]] of reveal) {
+        const raw = state.board[r][c];
+        if (!raw) continue;
+        const old = tileEls.get(key);
+        const el = createTileElement(raw, r, c, false);
+        el.classList.add('is-revealed');
+        old?.remove();
+        tileEls.set(key, el);
+        tilesLayerEl.appendChild(el);
+        if (old && old === focused) {
+          setTabStop(el);
+          if (follow) el.focus({ preventScroll: true });
+        }
+      }
       if (!tilesLayerEl.querySelector('[tabindex="0"]')) {
         const dist = el => Math.abs(el.dataset.r - path[1][0]) + Math.abs(el.dataset.c - path[1][1]);
         let target;
@@ -4086,7 +5184,35 @@ body {
       }
     }
 
+    const loupe = document.createElement('div');
+    loupe.className = 'mj-loupe';
+    loupe.hidden = true;
+    loupe.setAttribute('aria-hidden', 'true');
+    appEl.appendChild(loupe);
+    let holdTimer;
+    function hideLoupe() {
+      clearTimeout(holdTimer);
+      loupe.hidden = true;
+      loupe.replaceChildren();
+    }
+    function magnify(el) {
+      if (!drag || drag.phase !== 'pending' || !el.isConnected) return;
+      drag.inspected = true;
+      const rect = el.getBoundingClientRect();
+      const left = Math.max(5, Math.min(innerWidth - 99, rect.left + rect.width / 2 - 47));
+      const above = rect.top > 132;
+      const top = above ? rect.top - 130 : rect.bottom + 12;
+      loupe.classList.toggle('below', !above);
+      loupe.style.setProperty('--pointer', rect.left + rect.width / 2 - left + 'px');
+      loupe.dataset.kind = el.dataset.kind;
+      loupe.style.left = left + 'px';
+      loupe.style.top = Math.min(top, innerHeight - 121) + 'px';
+      loupe.replaceChildren(el.querySelector('.mj-face-front').cloneNode(true));
+      loupe.hidden = false;
+    }
+
     function cancelDrag(animateBack = true) {
+      hideLoupe();
       if (!drag) return;
       try {
         if (drag.capturedEl && drag.capturedEl.hasPointerCapture(drag.pointerId)) {
@@ -4261,6 +5387,7 @@ body {
         offsetY: 0,
         lastCells: null
       };
+      holdTimer = setTimeout(() => magnify(tileEl), 420);
     }
 
     function onStagePointerMove(e) {
@@ -4286,6 +5413,7 @@ body {
       if (drag.phase === 'pending') {
         const threshold = Math.max(7, Math.min(13, Math.min(metrics.tileW, metrics.tileH) * 0.22));
         if (dist < threshold) return;
+        hideLoupe();
         if (currentState.pending && !isHeld(drag.from)) {
           cancelHeld();
           showToast('只能推金框牌，已取消复位');
@@ -4310,6 +5438,7 @@ body {
       if (!drag || drag.pointerId !== e.pointerId) return;
 
       const finished = drag;
+      hideLoupe();
       drag = null;
 
       try {
@@ -4329,6 +5458,7 @@ body {
       }
 
       if (finished.phase === 'pending') {
+        if (finished.inspected) return;
         // 纯点击：未达到拖动阈值，触发点选
         if (typeof act.tap === 'function') {
           act.tap(finished.from.slice());
@@ -4506,7 +5636,7 @@ body {
             act.push([r, c], logicalDir, plan.steps);
           } else {
             clearHint();
-            showToast('这个方向没有空位');
+            showToast(cap.textContent === '余 0 推' && !cap.hidden ? '推数已用完，可撤销或打乱' : '此牌暂时无法往这个方向推');
             tileEl.classList.remove('is-shake');
             void tileEl.offsetWidth;
             tileEl.classList.add('is-shake');
@@ -4514,7 +5644,7 @@ body {
         }
       } else {
         const nextEl = findNextTileInVisualDir(r, c, vDir[0], vDir[1]);
-        if (nextEl) nextEl.focus();
+        if (nextEl) { setTabStop(nextEl); nextEl.focus(); }
       }
     }
 
@@ -4546,7 +5676,7 @@ body {
           event.clientY < box.top || event.clientY > box.bottom) closeChooser();
     });
     winBtnMore.addEventListener('click', () => {
-      if (isPuzzle(currentState)) switchMode(act.backToClassic);
+      if (isPuzzle(currentState) || currentState.clock) switchMode(act.backToClassic);
       else choosePuzzle();
     });
 
@@ -4647,8 +5777,8 @@ body {
         if (!state.pending) showAssist(ev);
         return Promise.resolve();
       }
-      if (ev.type === 'deal' || ev.type === 'restore') cancelPairs();
-      if (ev.undo && countTiles(state.board) > countTiles(prevSnapshot || [])) cancelPairs(true);
+      if (ev.type === 'deal' || ev.type === 'restore' || ev.type === 'wave' || ev.expired) cancelPairs();
+      if (ev.undo && rules.countTiles(state.board) > rules.countTiles(prevSnapshot || [])) cancelPairs(true);
       if (ev.type === 'deal' || ev.type === 'restore' || ev.undo || state.won ||
           ev.type === 'push' || ev.type === 'match') closeAssist(false);
 
@@ -4705,7 +5835,7 @@ body {
       }
 
       // 续局直接显示正面
-      if (ev.type === 'restore') {
+      if (ev.type === 'restore' || ev.type === 'wave') {
         hideToast();
         rebuildBoardDom(state, false);
         updateChrome(state);
@@ -4719,6 +5849,7 @@ body {
         hideToast();
         updateWinOverlay(state, true);
         runMatchAnimation(state, ev);
+        if (ev.bonus) showToast('五连奖励 · 额外翻牌或破冰');
         showExample(state);
         return Promise.resolve();
       }
@@ -4791,13 +5922,15 @@ body {
       root.innerHTML = '';
     }
 
-    return { render, destroy, cancelGesture: onWindowBlur };
+    return { render, clock, destroy, cancelGesture: onWindowBlur };
   }
 
   window.MJView = Object.freeze({ mount, tile: getTileSvgMarkup, drawPair });
 })();
+
 </script>
-    <script>// Stateless host contract: no imports, storage, clocks or access to a real game.
+    <script>
+// Stateless host contract: no imports, storage, clocks or access to a real game.
 (function (factory) {
   'use strict';
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -4928,8 +6061,10 @@ body {
   }
   return Object.freeze({version:'4.1.1',goal,note,principles,create});
 });
+
 </script>
-    <script>// 小雀茶馆 · host-independent, single-frame lesson. All units are logical pixels.
+    <script>
+// 小雀茶馆 · host-independent, single-frame lesson. All units are logical pixels.
 // Local vector shapes and collision timing share the tea-house illustrator's
 // paths so the two-file lesson also works without a theme, DOM or loader.
 (function(factory) {
@@ -5575,8 +6710,10 @@ function draw(c,o) {
 return Object.freeze({draw,action,sparrow:drawBird});
 });
 
+
 </script>
-    <script>// DOM host for the shared eight-tile lesson. The real table lives outside the dialog.
+    <script>
+// DOM host for the shared eight-tile lesson. The real table lives outside the dialog.
 (() => {
   'use strict';
   const { goal, principles, note } = window.MJLesson;
@@ -5610,12 +6747,14 @@ return Object.freeze({draw,action,sparrow:drawBird});
             '<li><div class="tea-demo" role="img" aria-label="' + examples[i] + '">' + marks[i] + '</div>' +
             '<span class="tea-index" aria-hidden="true">' + '一二三'[i] + '</span><strong>' +
             text.split('，').map((part,n)=>'<span>' + part + (n?'':'，') + '</span>').join('') + '</strong></li>').join('')}</ol>
-          <p class="tea-note">${note}<span>不限时 · 不限步</span></p>
+          <p class="tea-note">${note}<span>练习不限时</span></p>
           <details class="tea-details">
-            <summary>推牌与键盘操作</summary>
+            <summary>推牌、机关与键盘操作</summary>
             <p>同一行或同一列的相同牌，紧挨着或中间全空都能消。不能斜穿、穿牌或绕到桌外。这一手没推过牌时，一张牌沿空位滑一次能与另一张直连，就直接点两张，自动对齐不计推数。</p>
             <p>按住一张牌上下左右拖，能带动前方相连的一排。推后只认金框锁定的发起牌，不再自动对齐。可以连续推它，直到与同牌横竖直连、中间全空，再点青框同牌。点错、再点原牌、点「取消复位」或按 Esc 会退回推前。按数字 2 到 9 再按 Shift 和方向键，可在正式桌推多格。正式推消可一次撤销。</p>
             <p>用方向键移到另一张牌，回车或空格选牌。按住 Shift 和方向键推一格。练习时也能用“上推五万”。</p>
+            <p>长按看大图，双指缩放。消掉上下左右的邻牌，可翻开金羽暗牌或解开冰封。暗牌能被带动，冰封牌和器物都挡路。角标 2 表示双层，先消上层。限推关每次手推都计数，取消本手可退回。</p>
+            <p>限时连消从 45 秒开始，最多 60 秒。3.8 秒内再消可续连，每五连随机翻牌或破冰。查看玩法或切到后台会暂停。</p>
           </details>
         </section>
         <section class="tea-practice" hidden>
@@ -5882,8 +7021,10 @@ return Object.freeze({draw,action,sparrow:drawBird});
   }
   window.MJIntroduction = Object.freeze({create});
 })();
+
 </script>
-    <script>(() => {
+    <script>
+(() => {
   'use strict';
 
   const root = document.getElementById('app');
@@ -5895,6 +7036,10 @@ return Object.freeze({draw,action,sparrow:drawBird});
   const seenSlot = 'mahjong-link:lesson:v1';
   let teaching = false;
   const version = rules.storageVersion;
+  const compatible = v => v === version || v === '4.0.0';
+  const puzzle = mode => mode === 'daily' || mode === 'random';
+  const arcade = globalThis.MJArcade;
+  const profileSlot = 'mahjong-link:profile:v5';
   const slots = {
     classic: 'mahjong-link:v4',
     daily: 'mahjong-link:daily:v4',
@@ -5905,7 +7050,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
   const sessions = new Map();
   const records = new Map();
   const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
-  const value = (board, p) => board[p[0]]?.[p[1]];
+  const value = rules.playableFace;
   // Staged positions never enter game, sessions, the score or storage.
   let stage = null;
   const shownBoard = () => stage ? stage.board : game.board;
@@ -5913,13 +7058,16 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   // Save the generated deal plus legal inputs. Never trust a pasted board,
   // victory flag, undo snapshot, or hint supplied by local storage.
-  function newGame(level, seed, mode = 'classic') {
-    const classic = mode === 'classic';
-    const { board, solution } = classic ? levels.create(level, seed) : challenge.create(seed);
+  function newGame(level, seed, mode = 'classic', legacy = false) {
+    const clock = mode === 'arcade' ? arcade.create() : null;
+    const source = legacy ? globalThis.MJLegacy : levels;
+    const deal = clock ? levels.createArcade(1, seed) :
+      puzzle(mode) ? challenge.create(seed) : source.create(level, seed);
     return {
-      mode, level, seed, board, solution, history: [], cursor: 0, onPath: true, won: false,
+      mode, level, seed, legacy, clock, board: deal.board, solution: deal.solution,
+      maxPushes: deal.maxPushes ?? null, history: [], cursor: 0, onPath: true, won: false,
       assisted: false, notices: new Set(),
-      pushes: 0, bestPushes: classic ? null : bestFor(seed), newBest: false
+      pushes: 0, bestPushes: puzzle(mode) ? bestFor(seed) : null, newBest: false
     };
   }
 
@@ -5936,35 +7084,42 @@ return Object.freeze({draw,action,sparrow:drawBird});
   function play(game, move) {
     if (!move || game.won) return false;
     const { history, board, onPath, solution, assisted, cursor } = game;
+    const before = { move, board, onPath, solution, assisted, cursor,
+      pushes: game.pushes, clock: game.clock && { ...game.clock } };
     let next;
     if (move.type === 'rearrange') {
-      const state = rules.assess(board);
-      if (state.status !== 'dead' && state.reason !== 'space') return false;
-      const layout = rules.rearrange(board, move.seed);
+      if (puzzle(game.mode) || move.legacy) {
+        if (move.legacy && !game.legacy && game.level > 3) return false;
+        const state = rules.assess(board);
+        if (state.status !== 'dead' && state.reason !== 'space') return false;
+      }
+      const engine = move.legacy ? globalThis.MJLegacy : rules;
+      const layout = engine?.rearrange(board, move.seed);
       if (!layout) return false;
       next = layout.board;
       game.assisted = true;
-      game.onPath = true;
-      game.solution = layout.solution;
+      game.onPath = Array.isArray(layout.solution);
+      game.solution = layout.solution || [];
       game.cursor = 0;
     } else {
       if (move.type !== 'turn' && move.type !== 'match') return false;
       next = rules.apply(board, move);
       if (!next) return false;
       const pushes = move.type === 'turn' ? move.pushes : [];
+      if (game.maxPushes !== null && game.pushes + pushes.length > game.maxPushes) return false;
       const steps = pushes.concat({ type: 'match', a: move.a, b: move.b });
       game.onPath = onPath && steps.every((m, i) => sameMove(m, solution[cursor + i]));
       game.cursor += steps.length;
       game.pushes += pushes.length;
     }
-    history.push({ move, board, onPath, solution, assisted, cursor });
+    history.push(before);
     game.board = next;
-    game.won = next.every(row => row.every(face => face === null));
+    game.won = rules.countTiles(next) === 0;
     return true;
   }
 
   function pack({ move }) {
-    if (move.type === 'rearrange') return ['r', move.seed];
+    if (move.type === 'rearrange') return [move.legacy ? 'r' : 's', move.seed];
     const ends = [...move.a, ...move.b];
     return move.type === 'turn' ?
       ['t', move.pushes.map(m => [...m.from, ...m.dir, m.steps]), ends] : ends;
@@ -5972,8 +7127,8 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function unpack(data) {
     if (!Array.isArray(data)) return null;
-    if (data.length === 2 && data[0] === 'r' && Number.isSafeInteger(data[1]) &&
-        data[1] >= 0 && data[1] <= 0xffffffff) return { type: 'rearrange', seed: data[1] };
+    if (data.length === 2 && (data[0] === 'r' || data[0] === 's') && Number.isSafeInteger(data[1]) &&
+        data[1] >= 0 && data[1] <= 0xffffffff) return { type: 'rearrange', legacy: data[0] === 'r', seed: data[1] };
     const numbers = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isSafeInteger);
     if (numbers(data, 4)) return { type: 'match', a: data.slice(0, 2), b: data.slice(2) };
     if (data.length !== 3 || data[0] !== 't' || !numbers(data[2], 4) ||
@@ -6001,7 +7156,19 @@ return Object.freeze({draw,action,sparrow:drawBird});
   }
 
   const previous = previousSettings();
+  const profile = read(profileSlot) || {};
+  const validLevel = n => Number.isInteger(n) && n >= 1 && n <= levels.TOTAL_LEVELS;
+  const positive = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
+  const cleared = new Set(Array.isArray(profile.cleared) ? profile.cleared.filter(validLevel) : []);
+  const priorClassic = read(slots.classic);
+  const reached = compatible(priorClassic?.version) && validLevel(priorClassic.level) &&
+    (priorClassic.version === version || priorClassic.level <= 6) ? priorClassic.level : previous.level;
+  let unlocked = Math.max(reached, validLevel(profile.unlocked) ? profile.unlocked : 1);
+  if (!profile.unlocked) for (let i = 1; i < reached; i++) cleared.add(i);
+  let highScore = positive(profile.highScore), bestCombo = positive(profile.bestCombo);
   let { sound, music } = previous;
+  if (typeof profile.sound === 'boolean') sound = profile.sound;
+  if (typeof profile.music === 'boolean') music = profile.music;
   let saveWarning = '';
   let warned = false;
   function read(key) {
@@ -6014,6 +7181,18 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function write(key, data) {
     try {
+      // Keep the original bytes for rollback, including stale deal IDs and
+      // invalid suffixes. If storage is full, leave the old slot untouched.
+      if (Object.values(slots).includes(key) || key.startsWith('mahjong-link:best:v4:')) {
+        const raw = localStorage.getItem(key);
+        if (raw && raw !== 'null' && read(key)?.version !== version) {
+          const archive = 'mahjong-link:archive:4.1.1:' + key;
+          const backup = localStorage.getItem(archive);
+          if (backup === null || backup === 'null') {
+            localStorage.setItem(archive, raw);
+          }
+        }
+      }
       localStorage.setItem(key, JSON.stringify(data));
       return true;
     } catch {
@@ -6027,7 +7206,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function bestFor(seed) {
     const entry = read(bestSlot(seed));
-    const stored = entry?.version === version ? entry.pushes : null;
+    const stored = compatible(entry?.version) ? entry.pushes : null;
     const local = records.get(seed) ?? null;
     if (!Number.isSafeInteger(stored) || stored < 1) return local;
     return local === null ? stored : Math.min(stored, local);
@@ -6047,15 +7226,20 @@ return Object.freeze({draw,action,sparrow:drawBird});
   function restore(mode, boot = false) {
     if (sessions.has(mode)) return sessions.get(mode);
     const data = read(slots[mode]);
-    if (data?.version !== version || !Number.isInteger(data.seed) || data.seed < 0 || data.seed > 0xffffffff ||
-        !Array.isArray(data.moves)) return null;
-    if (mode === 'classic') {
-      if (!Number.isInteger(data.level) || data.level < 1 || data.level > 6) return null;
-    } else if (!challenge || data.mode !== mode) return null;
-    const saved = newGame(mode === 'classic' ? data.level : 1, data.seed, mode);
+    if (!data) return null;
+    const validTable = mode === 'classic'
+      ? validLevel(data.level) && (data.level <= 6 || (data.version === version && !data.legacy))
+      : challenge && data.mode === mode;
+    if (!validTable || !compatible(data.version) || !Number.isInteger(data.seed) ||
+        data.seed < 0 || data.seed > 0xffffffff || !Array.isArray(data.moves)) {
+      saveWarning = '原存档无法完整读取，已保留原记录';
+      return null;
+    }
+    const legacy = mode === 'classic' && data.level > 3 && (data.version !== version || data.legacy === true);
+    const saved = newGame(mode === 'classic' ? data.level : 1, data.seed, mode, legacy);
     if (boot) {
-      if (typeof data.sound === 'boolean') sound = data.sound;
-      if (typeof data.music === 'boolean') music = data.music;
+      if (typeof profile.sound !== 'boolean' && typeof data.sound === 'boolean') sound = data.sound;
+      if (typeof profile.music !== 'boolean' && typeof data.music === 'boolean') music = data.music;
     }
     if (mode !== 'classic' && (data.dealId ?? String(data.seed)) !== challenge.dealId(data.seed)) {
       saveWarning = '本题牌面已更新，从新牌面开局';
@@ -6072,8 +7256,15 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function save() {
     const { mode, level, seed, history } = game;
+    if (mode === 'classic' && game.won) {
+      cleared.add(level);
+      unlocked = Math.max(unlocked, Math.min(level + 1, levels.TOTAL_LEVELS));
+    }
+    write(profileSlot, { unlocked, cleared: [...cleared], highScore, bestCombo, sound, music });
+    // A timed round never replaces a resumable table or the last selected mode.
+    if (mode === 'arcade') return;
     sessions.set(mode, game);
-    const data = mode === 'classic' ? { level, seed } : { mode, seed, dealId: challenge.dealId(seed) };
+    const data = mode === 'classic' ? { level, seed, legacy: game.legacy } : { mode, seed, dealId: challenge.dealId(seed) };
     if (write(slots[mode], { version, ...data, sound, music, moves: history.map(pack) }) &&
         mode !== savedMode && write(modeSlot, mode)) savedMode = mode;
   }
@@ -6312,7 +7503,12 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function recommendation() {
     const expected = game.solution[expectedIndex()];
-    return rules.suggest(shownBoard(), lock(), expected, selected, game.mode !== 'classic');
+    if (atLimit()) return rules.findMatch(shownBoard(), stage ? lock().pos : null);
+    return rules.suggest(shownBoard(), lock(), expected, selected, puzzle(game.mode));
+  }
+
+  function atLimit() {
+    return game.maxPushes !== null && game.pushes + (lock()?.pushes.length || 0) >= game.maxPushes;
   }
 
   function exampleMove() {
@@ -6362,6 +7558,36 @@ return Object.freeze({draw,action,sparrow:drawBird});
   let activeWindow = document.hasFocus?.() ?? true;
   let pageHidden = false;
 
+  let frame = null, dealing = false;
+
+  // Debit to the instant of release, including the tail since the last frame.
+  // Pauses close the old interval once. Resuming only opens a fresh interval.
+  function syncClock() {
+    const clock = game?.clock;
+    if (!clock || game.won) return;
+    const time = now();
+    arcade.advance(clock, time);
+    const frozen = teaching || dealing || paused || document.hidden || pageHidden || !activeWindow;
+    clock.anchor = frozen || !clock.remaining ? null : time;
+    view.clock?.(clock);
+    if (!clock.remaining) {
+      stage = selected = null;
+      game.won = true;
+      highScore = Math.max(highScore, clock.score);
+      bestCombo = Math.max(bestCombo, clock.maxCombo);
+      view.cancelGesture?.();
+      save();
+      render({ type: 'update', expired: true });
+    } else if (!frozen && frame === null && globalThis.requestAnimationFrame) {
+      frame = requestAnimationFrame(() => { frame = null; syncClock(); });
+    }
+  }
+
+  function blocked() {
+    syncClock();
+    return busy || game.won || teaching || paused || document.hidden || pageHidden || !activeWindow;
+  }
+
   function stopWatch() {
     if (!watch) return;
     globalThis.clearTimeout?.(watch.timer);
@@ -6385,6 +7611,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function syncWatch() {
     stopWatch();
+    if (game?.clock) return syncClock();
     if (teaching || !game || busy || stage || game.won || paused || document.hidden || pageHidden || !activeWindow || !globalThis.setTimeout) return;
     const kind = watchKind(game.board);
     if (!kind) return resetWatch();
@@ -6421,10 +7648,11 @@ return Object.freeze({draw,action,sparrow:drawBird});
   }
 
   function rearrange() {
-    if (busy || stage || game.won || !watch?.shown || !watch.canRearrange ||
-        watch.board !== game.board || watch.kind !== watchKind(game.board)) return;
-    if (!play(game, { type: 'rearrange', seed: seed() })) return;
-    return transition({ type: 'deal' });
+    if (blocked() || stage) return;
+    if (puzzle(game.mode) && (!watch?.shown || !watch.canRearrange ||
+        watch.board !== game.board || watch.kind !== watchKind(game.board))) return;
+    if (!play(game, { type: 'rearrange', seed: seed() })) return message('没有合适的新排法，牌桌保持原样');
+    return transition({ type: 'restore' });
   }
 
   window.addEventListener?.('blur', () => { activeWindow = false; cancelPending(); syncWatch(); });
@@ -6445,14 +7673,15 @@ return Object.freeze({draw,action,sparrow:drawBird});
     if (teaching || busy || !tutorial) return;
     teaching = true;
     stopWatch();
+    syncClock();
     view?.cancelGesture();
     root.inert = true;
     resetEffects();
     syncMusic();
     // Inspect preferences only. No deal, history replay, score or clock on the welcome screen.
     const prior = review ? null : (read(slots[savedMode]) || read(slots.classic));
-    const resume = prior?.version === version && Number.isInteger(prior.seed) && Array.isArray(prior.moves);
-    if (resume && typeof prior.sound === 'boolean') sound = prior.sound;
+    const resume = compatible(prior?.version) && Number.isInteger(prior.seed) && Array.isArray(prior.moves);
+    if (resume && typeof profile.sound !== 'boolean' && typeof prior.sound === 'boolean') sound = prior.sound;
     tutorial.show({ review, resume });
   }
 
@@ -6475,14 +7704,14 @@ return Object.freeze({draw,action,sparrow:drawBird});
     game = restore(savedMode, true);
     if (!game && savedMode !== 'classic') game = restore('classic', true);
     let resumed = Boolean(game);
-    if (!game) game = newGame(previous.level, previous.seed ?? seed());
+    if (!game) game = newGame(reached, previous.seed ?? seed());
     if (game.mode === 'daily' && game.seed !== challenge.dailySeed()) {
       game = newGame(1, challenge.dailySeed(), 'daily');
       resumed = false;
     }
     view = window.MJView.mount(root, {
       tap, preview, push, undo, hint, restart, toggleSound, toggleMusic, next,
-      startDaily, newChallenge, backToClassic, cancelPending, setPaused, dismissAssist, rearrange,
+      startDaily, newChallenge, startArcade, selectLevel, backToClassic, cancelPending, setPaused, dismissAssist, rearrange,
       reviewLesson: () => enterLesson(true)
     });
     transition({ type: resumed ? 'restore' : 'deal' });
@@ -6493,7 +7722,9 @@ return Object.freeze({draw,action,sparrow:drawBird});
     const pending = stage ? { pos: lock().pos.slice(), steps: lock().pushes.length } : null;
     return view.render({
       board: shownBoard(), pending, level, selected, canUndo: !!stage || history.length > 0, sound, music, won, exampleMove: exampleMove(),
-      mode, pushes, bestPushes, newBest, assisted: game.assisted, challengeSeed: mode === 'classic' ? null : game.seed
+      mode, pushes, bestPushes, newBest, assisted: game.assisted, challengeSeed: puzzle(mode) ? game.seed : null,
+      clock: game.clock, highScore, bestCombo, legacy: game.legacy, maxPushes: game.maxPushes,
+      unlocked, cleared: [...cleared]
     }, event);
   }
 
@@ -6504,6 +7735,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
   function transition(event) {
     resetWatch();
     busy = true;
+    dealing = event.type === 'deal';
     stage = null;
     selected = null;
     const renderedSound = sound, renderedMusic = music;
@@ -6520,6 +7752,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
         if (flips.length) await Promise.allSettled(flips.map(animation => animation.finished));
       }
       busy = false;
+      dealing = false;
       root.inert = false;
       // The animation finishes with its original state. Sync any mute
       // change made during it without restarting or cutting the animation.
@@ -6554,13 +7787,21 @@ return Object.freeze({draw,action,sparrow:drawBird});
   }
 
   function tap(pos) {
-    if (busy || game.won || !Array.isArray(pos) || pos.length !== 2 || !pos.every(Number.isInteger)) return;
+    if (blocked() || !Array.isArray(pos) || pos.length !== 2 || !pos.every(Number.isInteger)) return;
     const board = shownBoard();
     if (stage) {
       if (same(pos, lock().pos)) return cancelPending();
-      if (!value(board, pos)) return cancelPending();
+      if (!value(board, pos)) {
+        cancelPending();
+        return message('已复位，手推后须用锁定牌横竖直连');
+      }
     } else {
-      if (!value(board, pos)) return;
+      if (!value(board, pos)) {
+        const cell = rules.inspectCell(board[pos[0]]?.[pos[1]]);
+        if (!cell) return;
+        if (cell.obstacle) return message('器物固定在原位，会挡住推牌和连线');
+        return message(cell.top.state === 'dark' ? '消掉上下左右的邻牌，金羽暗牌就会翻开' : '先消掉上下左右的邻牌破冰');
+      }
       if (!selected || same(pos, selected)) {
         selected = selected ? null : pos.slice();
         playSound(selected ? 'select' : 'cancel');
@@ -6586,16 +7827,35 @@ return Object.freeze({draw,action,sparrow:drawBird});
     }
     const faces = result.plan.path.map(point => value(board, point));
     if (!play(game, result.turn)) return;
-    if (game.won && game.mode !== 'classic') recordWin();
+    if (game.clock) {
+      const bonus = arcade.reward(game.clock, game.won);
+      if (bonus) {
+        const extra = rules.unlockRandom(game.board, seed());
+        if (extra) {
+          game.board = extra.board;
+          result.plan.unlocked.push(extra.unlocked);
+        }
+        result.plan.bonus = !!extra;
+      }
+      if (game.won) {
+        const wave = levels.createArcade(game.clock.wave, seed());
+        Object.assign(game, { board: wave.board, solution: wave.solution,
+          cursor: 0, pushes: 0, won: false, assisted: false, onPath: true });
+        collision()();
+        return transition({ type: 'wave' });
+      }
+    } else if (game.won && puzzle(game.mode)) recordWin();
     return transition({ type: 'match', ...result.plan, faces, onAligned: collision() });
   }
 
   function preview(from, dir, steps) {
-    if (busy || game.won) return null;
+    if (busy || game.won || paused || teaching || atLimit()) return null;
     return rules.preview(shownBoard(), from, dir, steps, lock());
   }
 
   function push(from, dir, steps) {
+    if (blocked()) return;
+    if (atLimit()) return message('推数用完了，可直接配对、撤销或打乱');
     const plan = preview(from, dir, steps);
     if (!plan) return;
     const move = { type: 'push', from: plan.from, dir: plan.dir, steps: plan.steps };
@@ -6610,10 +7870,12 @@ return Object.freeze({draw,action,sparrow:drawBird});
   }
 
   function undo() {
+    if (game.clock && blocked()) return;
     if (stage) return cancelPending();
     if (busy || !game.history.length) return;
     const previous = game.history.pop();
-    if (previous.move.type === 'turn') game.pushes -= previous.move.pushes.length;
+    if (game.clock) arcade.undo(game.clock, previous.clock);
+    game.pushes = previous.pushes;
     game.board = previous.board;
     game.onPath = previous.onPath;
     game.cursor = previous.cursor;
@@ -6627,8 +7889,9 @@ return Object.freeze({draw,action,sparrow:drawBird});
   }
 
   function hint() {
-    if (busy || game.won) return;
+    if (blocked()) return;
     const move = recommendation();
+    if (!move && atLimit()) return message(stage ? '推数用完了，可取消本手复位' : '推数用完了，可撤销、打乱或重开');
     if (!move) return message(stage ? '可以继续挪同一张，或取消复位' : '可撤销上一步，换个方向试试');
     if (!stage && selected && !same(move.a, selected) && !same(move.b, selected)) {
       selected = null;
@@ -6638,8 +7901,21 @@ return Object.freeze({draw,action,sparrow:drawBird});
     return render({ type: 'hint', move });
   }
 
+  function startArcade() {
+    if (busy) return;
+    game = newGame(1, seed(), 'arcade');
+    return transition({ type: 'deal' });
+  }
+
+  function selectLevel(level) {
+    if (busy || !validLevel(level) || level > unlocked) return;
+    game = newGame(level, seed());
+    return transition({ type: 'deal' });
+  }
+
   function restart() {
     if (busy) return;
+    if (game.clock) return startArcade();
     game = newGame(game.level, game.mode === 'classic' ? seed() : game.seed, game.mode);
     playSound('cancel');
     return transition({ type: 'deal' });
@@ -6666,8 +7942,9 @@ return Object.freeze({draw,action,sparrow:drawBird});
 
   function next() {
     if (busy || !game.won) return;
+    if (game.clock) return startArcade();
     if (game.mode !== 'classic') return newChallenge();
-    game = newGame(game.level === 6 ? 1 : game.level + 1, seed());
+    game = newGame(game.level === levels.TOTAL_LEVELS ? 1 : game.level + 1, seed());
     playSound('hint');
     return transition({ type: 'deal' });
   }
@@ -6701,6 +7978,7 @@ return Object.freeze({draw,action,sparrow:drawBird});
   if (tutorial && read(seenSlot) !== true) enterLesson(false);
   else openTable();
 })();
+
 </script>
   </body>
 </html>
